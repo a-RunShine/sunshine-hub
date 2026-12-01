@@ -55,7 +55,7 @@ orca orchestration worker-start --from <协调者 terminal> \
 ./scripts/check-all.sh --resolve-java-home   # 只打印解析出的 JDK 25
 ```
 
-**JDK 25 探测顺序**（[check-all.sh:71](../../scripts/check-all.sh) 的 `resolve_java_home`）：`CHECK_ALL_JAVA_HOME` → 当前 `JAVA_HOME`（核主版本）→ macOS Temurin 25 固定路径 → `/usr/libexec/java_home -v 25` → `~/.local/jdk25/jdk-25.0.5+8`。**探测只在需要 Maven 时强校验**：`--fast` / `--skip-maven` 完全不碰 JDK（没 JDK 25 也能跑前端与文档），`--dry-run` 探不到只打印占位符，只有真跑 `./mvnw -B verify` 或 `--resolve-java-home` 时才报错退出。
+**JDK 25 探测顺序**（[check-all.sh:71](../../scripts/check-all.sh) 的 `resolve_java_home`，PR #96 原写 ~~`:70`~~ 为空行）：`CHECK_ALL_JAVA_HOME` → 当前 `JAVA_HOME`（核主版本）→ macOS Temurin 25 固定路径 → `/usr/libexec/java_home -v 25` → `~/.local/jdk25/jdk-25.0.5+8`。**探测只在需要 Maven 时强校验**：`--fast` / `--skip-maven` 完全不碰 JDK（没 JDK 25 也能跑前端与文档），`--dry-run` 探不到只打印占位符，只有真跑 `./mvnw -B verify` 或 `--resolve-java-home` 时才报错退出。
 
 **轻量 pre-commit**：[.githooks/pre-commit](../../.githooks/pre-commit) 跑 `check-doc-links.mjs` 与 `check-ui-primitives.mjs`，暂存区有 `web/` 改动且 `web/node_modules` 存在时再加 `tsc --noEmit` 与 `lint`。用 `./scripts/install-hooks.sh` 设 `git config core.hooksPath .githooks` 启用；零新增 npm 依赖，不引 Husky、不建 root `package.json`。撤销：`git config --unset core.hooksPath`；单次绕过：`git commit --no-verify`。
 
