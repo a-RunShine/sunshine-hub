@@ -55,7 +55,7 @@ orca orchestration worker-start --from <协调者 terminal> \
 ./scripts/check-all.sh --resolve-java-home   # 只打印解析出的 JDK 25
 ```
 
-**JDK 25 探测顺序**（[check-all.sh:70](../../scripts/check-all.sh) 的 `resolve_java_home`）：`CHECK_ALL_JAVA_HOME` → 当前 `JAVA_HOME`（核主版本）→ macOS Temurin 25 固定路径 → `/usr/libexec/java_home -v 25` → `~/.local/jdk25/jdk-25.0.5+8`。**探测只在需要 Maven 时强校验**：`--fast` / `--skip-maven` 完全不碰 JDK（没 JDK 25 也能跑前端与文档），`--dry-run` 探不到只打印占位符，只有真跑 `./mvnw -B verify` 或 `--resolve-java-home` 时才报错退出。
+**JDK 25 探测顺序**（[check-all.sh:71](../../scripts/check-all.sh) 的 `resolve_java_home`，PR #96 原写 ~~`:70`~~ 为空行）：`CHECK_ALL_JAVA_HOME` → 当前 `JAVA_HOME`（核主版本）→ macOS Temurin 25 固定路径 → `/usr/libexec/java_home -v 25` → `~/.local/jdk25/jdk-25.0.5+8`。**探测只在需要 Maven 时强校验**：`--fast` / `--skip-maven` 完全不碰 JDK（没 JDK 25 也能跑前端与文档），`--dry-run` 探不到只打印占位符，只有真跑 `./mvnw -B verify` 或 `--resolve-java-home` 时才报错退出。
 
 **轻量 pre-commit**：[.githooks/pre-commit](../../.githooks/pre-commit) 跑 `check-doc-links.mjs` 与 `check-ui-primitives.mjs`，暂存区有 `web/` 改动且 `web/node_modules` 存在时再加 `tsc --noEmit` 与 `lint`。用 `./scripts/install-hooks.sh` 设 `git config core.hooksPath .githooks` 启用；零新增 npm 依赖，不引 Husky、不建 root `package.json`。撤销：`git config --unset core.hooksPath`；单次绕过：`git commit --no-verify`。
 
@@ -216,6 +216,8 @@ export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
 env -u NODE_ENV pnpm --dir web check
 env -u NODE_ENV pnpm --dir web dev
 ```
+
+> **2026-12-01 更新（superseded，PR #96 / `3820941`）**：该症状及「Vitest 继承后才在用例里暴露」的现状已被页首 [web/vite.config.ts](../../web/vite.config.ts)（`:6-7`）与 [web/vite-env-guard.ts](../../web/vite-env-guard.ts)（`:4-8`）启动拦截取代——当 `NODE_ENV=production` 且 `mode` 为 `development` / `test` 时会在启动期直接抛错退出，不再静默走入 React 生产构建分支。`env -u NODE_ENV pnpm --dir web check` 与 `env -u NODE_ENV pnpm --dir web dev` 仍是现行本地运行姿势，详见页首 `## NODE_ENV=production 会污染 vite dev 与 vitest（2026-11-25）`。
 
 ## Shell 与 locale：本机默认是 C，多字节工具会踩坑
 

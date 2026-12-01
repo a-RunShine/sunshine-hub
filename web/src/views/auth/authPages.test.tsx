@@ -1,13 +1,13 @@
-import type { ComponentProps } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation, type RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { createHandlers } from '@/mocks/handlers'
 import RequireAuth from '@/router/RequireAuth'
 import { useAuth } from '@/stores/auth'
+import { renderWithDataRouter, type DataRouterRenderOptions } from '@/test/dataRouter'
 import SettingsPage from '@/views/settings/SettingsPage'
 import LoginPage from './LoginPage'
 import RegisterPage from './RegisterPage'
@@ -47,30 +47,45 @@ function ProbeLocation() {
   )
 }
 
-type InitialEntry = NonNullable<ComponentProps<typeof MemoryRouter>['initialEntries']>[number]
+type InitialEntry = NonNullable<DataRouterRenderOptions['initialEntries']>[number]
+
+function renderRoutesWithProbe(children: RouteObject[], initialEntries: InitialEntry[]) {
+  return renderWithDataRouter(
+    [
+      {
+        element: (
+          <>
+            <ProbeLocation />
+            <Outlet />
+          </>
+        ),
+        children,
+      },
+    ],
+    { initialEntries },
+  )
+}
 
 function renderAuthRoutes(initialEntry: InitialEntry) {
-  return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <ProbeLocation />
-      <Routes>
-        <Route path="/" element={<AppShell><div>首页内容</div></AppShell>} />
-        <Route path="/products" element={<AppShell><div>全部商品内容</div></AppShell>} />
-        <Route path="/orders" element={<AppShell><div>我的订单内容</div></AppShell>} />
-        <Route path="/login" element={<AppShell><LoginPage /></AppShell>} />
-        <Route path="/register" element={<AppShell><RegisterPage /></AppShell>} />
-        <Route
-          path="/settings"
-          element={
-            <RequireAuth>
-              <AppShell>
-                <div>账号设置内容</div>
-              </AppShell>
-            </RequireAuth>
-          }
-        />
-      </Routes>
-    </MemoryRouter>,
+  return renderRoutesWithProbe(
+    [
+      { path: '/', element: <AppShell><div>首页内容</div></AppShell> },
+      { path: '/products', element: <AppShell><div>全部商品内容</div></AppShell> },
+      { path: '/orders', element: <AppShell><div>我的订单内容</div></AppShell> },
+      { path: '/login', element: <AppShell><LoginPage /></AppShell> },
+      { path: '/register', element: <AppShell><RegisterPage /></AppShell> },
+      {
+        path: '/settings',
+        element: (
+          <RequireAuth>
+            <AppShell>
+              <div>账号设置内容</div>
+            </AppShell>
+          </RequireAuth>
+        ),
+      },
+    ],
+    [initialEntry],
   )
 }
 
@@ -202,37 +217,35 @@ describe('LoginPage 与回跳守卫', () => {
       status: 'ready',
     })
 
-    render(
-      <MemoryRouter initialEntries={['/settings']}>
-        <ProbeLocation />
-        <Routes>
-          <Route
-            path="/login"
-            element={
-              <div>
-                <Link to="/orders">前往我的订单</Link>
-                <LoginPage />
-              </div>
-            }
-          />
-          <Route
-            path="/orders"
-            element={
-              <RequireAuth>
-                <div>我的订单内容</div>
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <RequireAuth>
-                <SettingsPage />
-              </RequireAuth>
-            }
-          />
-        </Routes>
-      </MemoryRouter>,
+    renderRoutesWithProbe(
+      [
+        {
+          path: '/login',
+          element: (
+            <div>
+              <Link to="/orders">前往我的订单</Link>
+              <LoginPage />
+            </div>
+          ),
+        },
+        {
+          path: '/orders',
+          element: (
+            <RequireAuth>
+              <div>我的订单内容</div>
+            </RequireAuth>
+          ),
+        },
+        {
+          path: '/settings',
+          element: (
+            <RequireAuth>
+              <SettingsPage />
+            </RequireAuth>
+          ),
+        },
+      ],
+      ['/settings'],
     )
 
     fireEvent.change(screen.getByLabelText('当前密码'), { target: { value: '12345678' } })

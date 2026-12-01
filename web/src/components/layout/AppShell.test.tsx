@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { createHandlers } from '@/mocks/handlers'
 import { useAuth } from '@/stores/auth'
+import { renderWithDataRouter } from '@/test/dataRouter'
 import { AppShell } from './AppShell'
 
 const server = setupServer(...createHandlers())
@@ -34,20 +35,26 @@ afterAll(() => {
 })
 
 function renderShell(initialEntry = '/', layout?: 'default' | 'full-bleed') {
-  return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <AppShell layout={layout}>
-        <Routes>
-          <Route path="/" element={<div>首页内容</div>} />
-          <Route path="/products" element={<div>商品列表内容</div>} />
-          <Route path="/orders" element={<div>订单页</div>} />
-          <Route path="/items" element={<div>库存页</div>} />
-          <Route path="/fulfillments" element={<div>履约单页</div>} />
-          <Route path="/settings" element={<div>账号设置页</div>} />
-          <Route path="/login" element={<div>登录页</div>} />
-        </Routes>
-      </AppShell>
-    </MemoryRouter>,
+  return renderWithDataRouter(
+    [
+      {
+        element: (
+          <AppShell layout={layout}>
+            <Outlet />
+          </AppShell>
+        ),
+        children: [
+          { path: '/', element: <div>首页内容</div> },
+          { path: '/products', element: <div>商品列表内容</div> },
+          { path: '/orders', element: <div>订单页</div> },
+          { path: '/items', element: <div>库存页</div> },
+          { path: '/fulfillments', element: <div>履约单页</div> },
+          { path: '/settings', element: <div>账号设置页</div> },
+          { path: '/login', element: <div>登录页</div> },
+        ],
+      },
+    ],
+    { initialEntries: [initialEntry] },
   )
 }
 

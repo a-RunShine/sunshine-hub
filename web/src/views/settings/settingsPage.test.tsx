@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { createHandlers } from '@/mocks/handlers'
 import RequireAuth from '@/router/RequireAuth'
 import { useAuth } from '@/stores/auth'
+import { renderWithDataRouter } from '@/test/dataRouter'
 import LoginPage from '@/views/auth/LoginPage'
 import SettingsPage from './SettingsPage'
 
@@ -48,23 +49,31 @@ function ProbeLocation() {
 }
 
 function renderSettingsFlow() {
-  return render(
-    <MemoryRouter initialEntries={['/settings']}>
-      <ProbeLocation />
-      <Routes>
-        <Route path="/login" element={<AppShell><LoginPage /></AppShell>} />
-        <Route
-          path="/settings"
-          element={
-            <RequireAuth>
-              <AppShell>
-                <SettingsPage />
-              </AppShell>
-            </RequireAuth>
-          }
-        />
-      </Routes>
-    </MemoryRouter>,
+  return renderWithDataRouter(
+    [
+      {
+        element: (
+          <>
+            <ProbeLocation />
+            <Outlet />
+          </>
+        ),
+        children: [
+          { path: '/login', element: <AppShell><LoginPage /></AppShell> },
+          {
+            path: '/settings',
+            element: (
+              <RequireAuth>
+                <AppShell>
+                  <SettingsPage />
+                </AppShell>
+              </RequireAuth>
+            ),
+          },
+        ],
+      },
+    ],
+    { initialEntries: ['/settings'] },
   )
 }
 
