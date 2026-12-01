@@ -1,29 +1,14 @@
-import { StrictMode } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import {
-  Link,
-  RouterProvider,
-  createMemoryRouter,
-  useLocation,
-  type RouteObject,
-} from 'react-router-dom'
+import { Link, useLocation, type RouteObject } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { createHandlers } from '@/mocks/handlers'
 import RequireAuth from '@/router/RequireAuth'
 import { useAuth } from '@/stores/auth'
+import { renderWithDataRouter } from '@/test/dataRouter'
 import LoginPage from '@/views/auth/LoginPage'
 import SettingsPage from './SettingsPage'
-
-// jsdom 的 AbortSignal 与 Node 原生 Request 不同源，data router 每次导航都会用 signal 构造 Request
-const NativeRequest = globalThis.Request
-class DataRouterRequest extends NativeRequest {
-  constructor(input: RequestInfo | URL, init?: RequestInit) {
-    super(input, init === undefined ? init : { ...init, signal: undefined })
-  }
-}
-globalThis.Request = DataRouterRequest
 
 const server = setupServer(...createHandlers())
 
@@ -45,7 +30,6 @@ afterEach(() => {
 
 afterAll(() => {
   server.close()
-  globalThis.Request = NativeRequest
 })
 
 function ProbeLocation() {
@@ -94,19 +78,14 @@ const routes: RouteObject[] = [
 ]
 
 function renderSettingsFlow() {
-  const router = createMemoryRouter(routes, { initialEntries: ['/settings'] })
+  const result = renderWithDataRouter(routes, { initialEntries: ['/settings'] })
   const navigations: Array<{ to: string; me: unknown }> = []
-  const nativeNavigate = router.navigate
-  router.navigate = ((to: unknown, options?: unknown) => {
+  const nativeNavigate = result.router.navigate
+  result.router.navigate = ((to: unknown, options?: unknown) => {
     navigations.push({ to: String(to), me: useAuth.getState().me })
     return nativeNavigate(to as never, options as never)
-  }) as typeof router.navigate
-  render(
-    <StrictMode>
-      <RouterProvider router={router} />
-    </StrictMode>,
-  )
-  return { router, navigations }
+  }) as typeof result.router.navigate
+  return { ...result, navigations }
 }
 
 function submitPasswordChange() {

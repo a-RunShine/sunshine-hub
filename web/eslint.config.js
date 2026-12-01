@@ -60,11 +60,6 @@ export default tseslint.config(
   },
   {
     files: ['**/*.test.{ts,tsx}', 'src/test/**/*.{ts,tsx}', 'src/**/*TestHarness.{ts,tsx}'],
-    ignores: [
-      'src/components/layout/AppShell.test.tsx',
-      'src/views/auth/authPages.test.tsx',
-      'src/views/settings/settingsPage.test.tsx',
-    ],
     rules: {
       'no-restricted-imports': [
         'error',

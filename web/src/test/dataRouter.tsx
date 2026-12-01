@@ -52,8 +52,10 @@ function installDataRouterRequest(): void {
 
 installDataRouterRequest()
 
+type MemoryRouterOptions = NonNullable<Parameters<typeof createMemoryRouter>[1]>
+
 export interface DataRouterRenderOptions {
-  initialEntries?: string[]
+  initialEntries?: MemoryRouterOptions['initialEntries']
 }
 
 export interface DataRouterRenderResult extends RenderResult {
