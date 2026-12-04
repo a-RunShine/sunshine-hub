@@ -5,6 +5,10 @@ import RegisterPage from '@/views/auth/RegisterPage'
 import CampaignPage from '@/views/campaign/CampaignPage'
 import CatalogPage from '@/views/catalog/CatalogPage'
 import ProductsRedirect from '@/views/catalog/ProductsRedirect'
+import AnnouncementDetailPage from '@/views/content/AnnouncementDetailPage'
+import AnnouncementListPage from '@/views/content/AnnouncementListPage'
+import EventDetailPage from '@/views/content/EventDetailPage'
+import EventListPage from '@/views/content/EventListPage'
 import HomePage from '@/views/home/HomePage'
 import SettingsPage from '@/views/settings/SettingsPage'
 import { AppShell } from '@/components/layout/AppShell'
@@ -57,10 +61,38 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
   },
-  { path: '/announcements', element: <Placeholder title="公告" /> },
-  { path: '/announcements/:announcementId', element: <Placeholder title="公告详情" /> },
-  { path: '/events', element: <Placeholder title="活动" /> },
-  { path: '/events/:eventId', element: <Placeholder title="活动详情" /> },
+  {
+    path: '/announcements',
+    element: (
+      <AppShell>
+        <AnnouncementListPage />
+      </AppShell>
+    ),
+  },
+  {
+    path: '/announcements/:announcementId',
+    element: (
+      <AppShell>
+        <AnnouncementDetailPage />
+      </AppShell>
+    ),
+  },
+  {
+    path: '/events',
+    element: (
+      <AppShell>
+        <EventListPage />
+      </AppShell>
+    ),
+  },
+  {
+    path: '/events/:eventId',
+    element: (
+      <AppShell>
+        <EventDetailPage />
+      </AppShell>
+    ),
+  },
   { path: '/login', element: <AppShell><LoginPage /></AppShell> },
   { path: '/register', element: <AppShell><RegisterPage /></AppShell> },
   {

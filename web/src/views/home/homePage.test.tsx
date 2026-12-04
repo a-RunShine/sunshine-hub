@@ -11,6 +11,8 @@ const server = setupServer(...createHandlers())
 
 const productUrls: string[] = []
 const upcomingUrls: string[] = []
+const announcementUrls: string[] = []
+const eventUrls: string[] = []
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' })
@@ -18,6 +20,8 @@ beforeAll(() => {
     const url = new URL(request.url)
     if (url.pathname === '/api/products') productUrls.push(url.search)
     if (url.pathname === '/api/campaigns/upcoming') upcomingUrls.push(request.method)
+    if (url.pathname === '/api/announcements') announcementUrls.push(url.search)
+    if (url.pathname === '/api/events') eventUrls.push(request.method)
   })
 })
 
@@ -25,6 +29,8 @@ beforeEach(() => {
   server.resetHandlers(...createHandlers())
   productUrls.length = 0
   upcomingUrls.length = 0
+  announcementUrls.length = 0
+  eventUrls.length = 0
 })
 
 afterEach(() => {
@@ -47,6 +53,10 @@ function renderHome() {
     { path: '/products', element: <ProbeLocation /> },
     { path: '/products/:productId', element: <ProbeLocation /> },
     { path: '/campaigns/:campaignId', element: <ProbeLocation /> },
+    { path: '/announcements', element: <ProbeLocation /> },
+    { path: '/announcements/:announcementId', element: <ProbeLocation /> },
+    { path: '/events', element: <ProbeLocation /> },
+    { path: '/events/:eventId', element: <ProbeLocation /> },
   ])
 }
 
@@ -237,5 +247,99 @@ describe('S3 三态与重试', () => {
     const before = upcomingUrls.length
     fireEvent.click(retry)
     await waitFor(() => expect(upcomingUrls.length).toBeGreaterThan(before))
+  })
+})
+
+describe('S4 首屏公告竖栏', () => {
+  it('展示置顶标记、最新公告与全部公告入口', async () => {
+    renderHome()
+
+    const allLink = await screen.findByRole('link', { name: /全部公告/ })
+    expect(allLink).toHaveAttribute('href', '/announcements')
+    expect(screen.getByRole('link', { name: /赛季 4 停服维护公告/ })).toHaveAttribute(
+      'href',
+      '/announcements/1',
+    )
+    expect(screen.getAllByText('置顶')).toHaveLength(1)
+    expect(announcementUrls.some((query) => query.includes('size=6'))).toBe(true)
+  })
+
+  it('点公告条目进入公告详情', async () => {
+    renderHome()
+    await screen.findByRole('link', { name: /赛季 4 停服维护公告/ })
+
+    fireEvent.click(screen.getByRole('link', { name: /赛季 4 停服维护公告/ }))
+    await screen.findByTestId('probe')
+    expect(screen.getByTestId('probe').textContent).toBe('/announcements/1')
+  })
+
+  it('公告接口失败时在竖栏内展示错误与重试', async () => {
+    server.use(
+      http.get('/api/announcements', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '公告拉取失败' }, { status: 500 }),
+      ),
+    )
+    renderHome()
+
+    expect(await screen.findByText('公告拉取失败')).toBeInTheDocument()
+    const before = announcementUrls.length
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    await waitFor(() => expect(announcementUrls.length).toBeGreaterThan(before))
+  })
+
+  it('公告为空时在竖栏内展示空态', async () => {
+    server.use(
+      http.get('/api/announcements', () =>
+        HttpResponse.json({ items: [], page: 1, size: 6, total: 0 }),
+      ),
+    )
+    renderHome()
+
+    expect(await screen.findByText('暂时没有内容，稍后再来看看')).toBeInTheDocument()
+  })
+})
+
+describe('S5 首屏运营活动条', () => {
+  it('展示进行中状态、基于 serverTime 的剩余天数与全部活动入口', async () => {
+    renderHome()
+
+    const allLink = await screen.findByRole('link', { name: /全部活动/ })
+    expect(allLink).toHaveAttribute('href', '/events')
+    expect(screen.getByRole('link', { name: /暗夜猎手 折扣周/ })).toHaveAttribute(
+      'href',
+      '/events/2',
+    )
+    expect(screen.getAllByText('进行中').length).toBeGreaterThanOrEqual(3)
+    expect(screen.getAllByText(/剩余 \d+ 天/).length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('点活动卡进入活动详情', async () => {
+    renderHome()
+    await screen.findByRole('link', { name: /暗夜猎手 折扣周/ })
+
+    fireEvent.click(screen.getByRole('link', { name: /暗夜猎手 折扣周/ }))
+    await screen.findByTestId('probe')
+    expect(screen.getByTestId('probe').textContent).toBe('/events/2')
+  })
+
+  it('活动接口失败时在活动条内展示错误与重试', async () => {
+    server.use(
+      http.get('/api/events', () =>
+        HttpResponse.json({ code: 'INTERNAL_ERROR', message: '活动拉取失败' }, { status: 500 }),
+      ),
+    )
+    renderHome()
+
+    expect(await screen.findByText('活动拉取失败')).toBeInTheDocument()
+    const before = eventUrls.length
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    await waitFor(() => expect(eventUrls.length).toBeGreaterThan(before))
+  })
+
+  it('活动为空时在活动条内展示空态', async () => {
+    server.use(http.get('/api/events', () => HttpResponse.json({ items: [] })))
+    renderHome()
+
+    expect(await screen.findByText('暂时没有内容，稍后再来看看')).toBeInTheDocument()
   })
 })
