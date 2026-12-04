@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom'
 import { getEvents } from '@/api/content'
 import { EventCover } from '@/components/content/EventCover'
+import { EventStatusBadge } from '@/components/content/EventStatusBadge'
 import { ActionLink } from '@/components/common/ActionButton'
 import { PageState } from '@/components/common/PageState'
 import { useResource } from '@/hooks/useResource'
-import { cn } from '@/lib/utils'
-import { remainingLabel, statusLabel } from '@/views/content/eventTime'
 
 export function HomeEventsBand() {
   const events = useResource(() => getEvents(), [])
@@ -57,21 +56,7 @@ export function HomeEventsBand() {
                   />
                   <span className="flex min-w-0 flex-col">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          'border px-1 py-0.5 text-[12px] font-medium leading-4',
-                          event.ongoing
-                            ? 'border-accent/60 text-accent'
-                            : 'border-line-2 text-muted',
-                        )}
-                      >
-                        {statusLabel(event.ongoing)}
-                      </span>
-                      {event.ongoing && (
-                        <span className="text-[12px] tabular-nums text-muted">
-                          {remainingLabel(event)}
-                        </span>
-                      )}
+                      <EventStatusBadge event={event} />
                     </span>
                     <span className="mt-2 line-clamp-2 text-[14px] font-medium leading-5 text-foreground transition-colors group-hover:text-accent">
                       {event.title}

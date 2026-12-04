@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   getCategories,
+  getAllProducts,
   getProducts,
   getSubjects,
   type Category,
@@ -12,14 +13,15 @@ import {
 } from '@/api/catalog'
 import { ActionButton } from '@/components/common/ActionButton'
 import { PageState } from '@/components/common/PageState'
+import { PaginationNav } from '@/components/common/PaginationNav'
 import { SectionHeader } from '@/components/common/SectionHeader'
 import { SubjectDirectory } from '@/components/catalog/SubjectDirectory'
 import { ProductCard } from '@/components/product/ProductCard'
+import { usePageParam } from '@/hooks/usePageParam'
 import { useResource } from '@/hooks/useResource'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 12
-const DIRECTORY_SNAPSHOT_SIZE = 50
 
 interface StorefrontMeta {
   readonly title: string
@@ -72,20 +74,17 @@ function directoryCounts(
 export default function CatalogPage({ kind }: CatalogPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [railOpen, setRailOpen] = useState(false)
+  const { page, goToPage } = usePageParam()
 
   const categoryId = parsePositiveInt(searchParams.get('categoryId'))
   const subjectId = parsePositiveInt(searchParams.get('subjectId'))
-  const page = parsePositiveInt(searchParams.get('page')) ?? 1
   const keyword = searchParams.get('keyword') ?? ''
   const limited = searchParams.get('limited') === 'true'
   const normalizedKeyword = keyword.trim().toLowerCase()
 
   const categories = useResource<Category[]>(() => getCategories(kind), [kind])
   const subjects = useResource<Subject[]>(() => getSubjects(), [])
-  const snapshot = useResource(
-    () => getProducts({ kind, size: DIRECTORY_SNAPSHOT_SIZE }),
-    [kind],
-  )
+  const snapshot = useResource((signal) => getAllProducts({ kind }, signal), [kind])
   const products = useResource(
     () =>
       getProducts({
@@ -106,11 +105,10 @@ export default function CatalogPage({ kind }: CatalogPageProps) {
   }, [subjects.state])
 
   const counts = useMemo(() => {
-    const items = snapshot.state.status === 'ready' ? snapshot.state.data.items : []
-    return directoryCounts(items, subjectById)
+    const items = snapshot.state.status === 'ready' ? snapshot.state.data : []
+    return { ...directoryCounts(items, subjectById), total: items.length }
   }, [snapshot.state, subjectById])
 
-  const directoryTotal = snapshot.state.status === 'ready' ? snapshot.state.data.total : 0
   const subjectList = subjects.state.status === 'ready' ? subjects.state.data : []
 
   function updateFilter(key: string, value: string | undefined) {
@@ -141,13 +139,6 @@ export default function CatalogPage({ kind }: CatalogPageProps) {
   function resetFilters() {
     const next = new URLSearchParams(searchParams)
     for (const key of ['categoryId', 'subjectId', 'keyword', 'limited', 'page']) next.delete(key)
-    setSearchParams(next)
-  }
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(searchParams)
-    if (nextPage <= 1) next.delete('page')
-    else next.set('page', String(nextPage))
     setSearchParams(next)
   }
 
@@ -217,9 +208,7 @@ export default function CatalogPage({ kind }: CatalogPageProps) {
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
         <SubjectDirectory
           subjects={subjectList}
-          perSubjectCounts={counts.perSubject}
-          perKindCounts={counts.perKind}
-          totalCount={directoryTotal}
+          counts={counts}
           selectedSubjectId={subjectId}
           onSelectSubject={selectSubject}
           open={railOpen}
@@ -367,28 +356,13 @@ export default function CatalogPage({ kind }: CatalogPageProps) {
                 )}
 
                 {pageData.total > pageData.size && (
-                  <nav
-                    aria-label="分页导航"
-                    className="mt-10 flex items-center justify-center gap-4 border-t border-line pt-6"
-                  >
-                    <ActionButton
-                      intent="secondary"
-                      disabled={page <= 1}
-                      onClick={() => goToPage(page - 1)}
-                    >
-                      上一页
-                    </ActionButton>
-                    <span className="font-mono text-[13px] tabular-nums text-muted">
-                      第 {page} / {totalPages} 页
-                    </span>
-                    <ActionButton
-                      intent="secondary"
-                      disabled={page >= totalPages}
-                      onClick={() => goToPage(page + 1)}
-                    >
-                      下一页
-                    </ActionButton>
-                  </nav>
+                  <PaginationNav
+                    page={page}
+                    totalPages={totalPages}
+                    onPageChange={goToPage}
+                    ariaLabel="分页导航"
+                    className="mt-10"
+                  />
                 )}
               </>
             )}

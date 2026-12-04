@@ -205,7 +205,7 @@ const products: SeedProduct[] = [
   },
   {
     id: 5,
-    name: '疾风原型 战术冲锋枪',
+    name: '疾风行动 战术冲锋枪',
     kind: 'VIRTUAL',
     categoryId: 1,
     subjectIds: [3],
@@ -256,7 +256,7 @@ const products: SeedProduct[] = [
     coverUrl: '/assets/rifle-trim.png',
     minPrice: 26800,
     limited: true,
-    description: 'AWP 与 M4A1 双枪联动涂装礼盒，同系列黑曜纹样。',
+    description: 'AWP 与 M4A1 双枪联动涂装礼盒，同套黑曜纹样。',
   },
 ]
 
@@ -481,7 +481,7 @@ const initialEvents: EventSeed[] = [
   {
     id: 2,
     title: '暗夜猎手 折扣周',
-    body: '暗夜猎手系列虚拟道具折扣周开启，活动期间下单可享专属价格。',
+    body: '暗夜猎手礼包折扣周开启，活动期间下单可享专属价格。',
     coverUrl: '/assets/rifle-trim.png',
     startAt: contentTime(-1),
     endAt: contentTime(7),

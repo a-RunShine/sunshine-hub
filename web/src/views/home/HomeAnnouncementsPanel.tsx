@@ -1,18 +1,19 @@
 import { Link } from 'react-router-dom'
-import { getAnnouncements } from '@/api/content'
+import { getAllAnnouncements } from '@/api/content'
 import { ActionLink } from '@/components/common/ActionButton'
 import { PageState } from '@/components/common/PageState'
 import { useResource } from '@/hooks/useResource'
 import { formatDateTime } from '@/lib/format'
+import { sortAnnouncements } from '@/views/content/announcementOrder'
 
 const ANNOUNCEMENT_COUNT = 6
 
 export function HomeAnnouncementsPanel() {
-  const announcements = useResource(
-    () => getAnnouncements({ size: ANNOUNCEMENT_COUNT }),
-    [],
-  )
-  const items = announcements.state.status === 'ready' ? announcements.state.data.items : []
+  const announcements = useResource((signal) => getAllAnnouncements(signal), [])
+  const items =
+    announcements.state.status === 'ready'
+      ? sortAnnouncements(announcements.state.data).slice(0, ANNOUNCEMENT_COUNT)
+      : []
 
   return (
     <aside

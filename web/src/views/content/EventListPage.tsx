@@ -1,36 +1,23 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { getEvents } from '@/api/content'
 import { EventCover } from '@/components/content/EventCover'
-import { ActionButton } from '@/components/common/ActionButton'
+import { EventStatusBadge } from '@/components/content/EventStatusBadge'
 import { PageState } from '@/components/common/PageState'
+import { PaginationNav } from '@/components/common/PaginationNav'
 import { SectionHeader } from '@/components/common/SectionHeader'
+import { usePageParam } from '@/hooks/usePageParam'
 import { useResource } from '@/hooks/useResource'
 import { formatDateTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
-import { remainingLabel, statusLabel } from './eventTime'
 
 const PAGE_SIZE = 6
 
-function parsePage(value: string | null): number {
-  const parsed = Number(value)
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1
-}
-
 export default function EventListPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const page = parsePage(searchParams.get('page'))
+  const { page, goToPage } = usePageParam()
   const events = useResource(() => getEvents(), [])
 
   const items = events.state.status === 'ready' ? events.state.data.items : []
   const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
   const visibleItems = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(searchParams)
-    if (nextPage <= 1) next.delete('page')
-    else next.set('page', String(nextPage))
-    setSearchParams(next)
-  }
 
   return (
     <div>
@@ -63,21 +50,7 @@ export default function EventListPage() {
                   <EventCover title={event.title} coverUrl={event.coverUrl} className="h-[156px]" />
                   <div className="flex flex-1 flex-col p-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          'border px-1.5 py-0.5 text-[12px] font-medium',
-                          event.ongoing
-                            ? 'border-accent/60 text-accent'
-                            : 'border-line-2 text-muted',
-                        )}
-                      >
-                        {statusLabel(event.ongoing)}
-                      </span>
-                      {event.ongoing && (
-                        <span className="text-[12px] tabular-nums text-[#c4cac6]">
-                          {remainingLabel(event)}
-                        </span>
-                      )}
+                      <EventStatusBadge event={event} />
                     </div>
                     <h2 className="mt-3 text-[17px] font-semibold leading-6 text-foreground transition-colors group-hover:text-accent">
                       {event.title}
@@ -94,28 +67,12 @@ export default function EventListPage() {
       )}
 
       {items.length > PAGE_SIZE && (
-        <nav
-          aria-label="活动分页"
-          className="mt-8 flex items-center justify-center gap-4 border-t border-line pt-6"
-        >
-          <ActionButton
-            intent="secondary"
-            disabled={page <= 1}
-            onClick={() => goToPage(page - 1)}
-          >
-            上一页
-          </ActionButton>
-          <span className="font-mono text-[13px] tabular-nums text-muted">
-            第 {page} / {totalPages} 页
-          </span>
-          <ActionButton
-            intent="secondary"
-            disabled={page >= totalPages}
-            onClick={() => goToPage(page + 1)}
-          >
-            下一页
-          </ActionButton>
-        </nav>
+        <PaginationNav
+          page={page}
+          totalPages={totalPages}
+          onPageChange={goToPage}
+          ariaLabel="活动分页"
+        />
       )}
     </div>
   )

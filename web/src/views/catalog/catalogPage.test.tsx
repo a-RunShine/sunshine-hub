@@ -89,7 +89,7 @@ describe('S1 两个分馆各自渲染', () => {
     expect(categoryUrls.some((query) => query.includes('kind=VIRTUAL'))).toBe(true)
     expect(productUrls.some((query) => query.includes('kind=VIRTUAL'))).toBe(true)
 
-    for (const name of ['幽影长弓 磁轨狙击', '疾风原型 战术冲锋枪', '暗夜猎手 限定皮肤', '黑曜双枪典藏套装']) {
+    for (const name of ['幽影长弓 磁轨狙击', '疾风行动 战术冲锋枪', '暗夜猎手 限定皮肤', '黑曜双枪典藏套装']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument()
     }
     expect(screen.queryByRole('heading', { name: '破晓之环 典藏手办' })).not.toBeInTheDocument()
@@ -138,7 +138,7 @@ describe('S2 URL 同步与服务端筛选', () => {
     await waitFor(() => expect(productUrls.some((query) => query.includes('subjectId=1'))).toBe(true))
     expect(screen.getByTestId('probe').textContent).toContain('subjectId=1')
     await screen.findByRole('heading', { name: '黑曜双枪典藏套装' })
-    expect(screen.queryByRole('heading', { name: '疾风原型 战术冲锋枪' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '疾风行动 战术冲锋枪' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /^AWP/ }))
     await screen.findByRole('heading', { name: '幽影长弓 磁轨狙击' })
@@ -146,10 +146,10 @@ describe('S2 URL 同步与服务端筛选', () => {
     fireEvent.click(screen.getByRole('button', { name: '仅看限量' }))
     await waitFor(() => expect(productUrls.some((query) => query.includes('limited=true'))).toBe(true))
     expect(screen.getByTestId('probe').textContent).toContain('limited=true')
-    expect(screen.queryByRole('heading', { name: '疾风原型 战术冲锋枪' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '疾风行动 战术冲锋枪' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '清空全部筛选' }))
-    await screen.findByRole('heading', { name: '疾风原型 战术冲锋枪' })
+    await screen.findByRole('heading', { name: '疾风行动 战术冲锋枪' })
     expect(screen.getByTestId('probe').textContent).not.toContain('categoryId=')
     expect(screen.getByTestId('probe').textContent).not.toContain('subjectId=')
     expect(screen.getByTestId('probe').textContent).not.toContain('limited=')
@@ -218,6 +218,49 @@ describe('S3 Variant A 主体目录栏', () => {
     expect(await screen.findByRole('button', { name: /^铁驭/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^AWP/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^枪械/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('S5 主体目录计数覆盖全部分页', () => {
+  it('商品总数超过单页上限时，目录计数按全部页统计且请求页大小不超过契约上限', async () => {
+    const items = Array.from({ length: 60 }, (_, index) => ({
+      id: 1000 + index,
+      name: `批量商品 ${index + 1}`,
+      kind: 'VIRTUAL' as const,
+      categoryId: 1,
+      subjectIds: index < 55 ? [1] : [2],
+      coverUrl: '',
+      minPrice: 100,
+      limited: false,
+    }))
+
+    server.use(
+      http.get('/api/products', ({ request }) => {
+        const url = new URL(request.url, 'http://localhost:3000')
+        const page = Number(url.searchParams.get('page') ?? '1')
+        const size = Number(url.searchParams.get('size') ?? '20')
+        const start = (page - 1) * size
+        return HttpResponse.json({
+          items: items.slice(start, start + size),
+          page,
+          size,
+          total: items.length,
+        })
+      }),
+    )
+
+    renderCatalog('VIRTUAL')
+
+    expect(await screen.findByRole('button', { name: '枪械（60 件）' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^AWP\s*55$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^M4A1\s*5$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /全部主题\s*60/ })).toBeInTheDocument()
+    expect(productUrls.some((query) => query.includes('size=50'))).toBe(true)
+    expect(productUrls.some((query) => query.includes('page=2'))).toBe(true)
+    for (const query of productUrls) {
+      const size = Number(new URLSearchParams(query).get('size'))
+      expect(size).toBeLessThanOrEqual(50)
+    }
   })
 })
 

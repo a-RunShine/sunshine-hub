@@ -1,4 +1,5 @@
 import { client } from './client'
+import { fetchAllPages } from '@/lib/fetchAllPages'
 import type { components, paths } from '@/types/api'
 
 export type Category = components['schemas']['Category']
@@ -18,6 +19,7 @@ export interface ProductQueryParams {
   readonly limited?: boolean
   readonly page?: number
   readonly size?: number
+  readonly signal?: AbortSignal
 }
 
 export async function getCategories(kind?: ProductKind): Promise<Category[]> {
@@ -46,6 +48,19 @@ export async function getProducts(params: ProductQueryParams = {}): Promise<Prod
   if (params.page !== undefined) query.page = params.page
   if (params.size !== undefined) query.size = params.size
 
-  const { data } = await client.get<ProductPage>('/products', { params: query })
+  const { data } = await client.get<ProductPage>('/products', {
+    params: query,
+    signal: params.signal,
+  })
   return data
+}
+
+export async function getAllProducts(
+  params: Omit<ProductQueryParams, 'page' | 'size' | 'signal'>,
+  signal?: AbortSignal,
+): Promise<ProductSummary[]> {
+  return fetchAllPages(
+    (page, size, pageSignal) => getProducts({ ...params, page, size, signal: pageSignal }),
+    signal,
+  )
 }

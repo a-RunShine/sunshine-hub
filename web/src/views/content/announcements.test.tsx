@@ -77,36 +77,81 @@ describe('公告列表', () => {
     expect(items[1]).toHaveTextContent('周末双倍经验开启')
   })
 
-  it('分页写入 URL 并请求对应页', async () => {
+  it('置顶公告位于后续分页时仍排到列表最前', async () => {
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      title: `公告 ${index + 1}`,
+      pinned: index === 11,
+      publishedAt:
+        index === 11
+          ? '2026-11-01T02:00:00.000Z'
+          : `2026-12-${String(20 - index).padStart(2, '0')}T02:00:00.000Z`,
+    }))
+
     server.use(
       http.get('/api/announcements', ({ request }) => {
         const url = new URL(request.url, 'http://localhost:3000')
         const page = Number(url.searchParams.get('page') ?? '1')
+        const size = Number(url.searchParams.get('size') ?? '20')
+        const start = (page - 1) * size
         return HttpResponse.json({
-          items: [
-            {
-              id: page === 2 ? 99 : 1,
-              title: page === 2 ? '第二页公告' : '第一页公告',
-              pinned: false,
-              publishedAt: '2026-12-04T02:00:00.000Z',
-            },
-          ],
+          items: items.slice(start, start + size),
           page,
-          size: 10,
-          total: 12,
+          size,
+          total: items.length,
         })
       }),
     )
 
     renderAnnouncements('/announcements')
-    await screen.findByRole('link', { name: /第一页公告/ })
-    expect(announcementUrls.some((url) => url.includes('size=10'))).toBe(true)
+    const list = await screen.findByRole('list', { name: '公告列表' })
+    const rows = within(list).getAllByRole('listitem')
+
+    expect(rows[0]).toHaveTextContent('公告 12')
+    expect(within(rows[0]).getByText('置顶')).toBeInTheDocument()
+    expect(rows[1]).toHaveTextContent('公告 1')
+    expect(rows).toHaveLength(10)
+  })
+
+  it('分页在已拉取的全量公告上本地切页并写入 URL', async () => {
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      id: index + 1,
+      title: `公告 ${index + 1}`,
+      pinned: false,
+      publishedAt: `2026-12-${String(20 - index).padStart(2, '0')}T02:00:00.000Z`,
+    }))
+
+    server.use(
+      http.get('/api/announcements', ({ request }) => {
+        const url = new URL(request.url, 'http://localhost:3000')
+        const page = Number(url.searchParams.get('page') ?? '1')
+        const size = Number(url.searchParams.get('size') ?? '20')
+        const start = (page - 1) * size
+        return HttpResponse.json({
+          items: items.slice(start, start + size),
+          page,
+          size,
+          total: items.length,
+        })
+      }),
+    )
+
+    renderAnnouncements('/announcements')
+    const list = await screen.findByRole('list', { name: '公告列表' })
+    const firstPage = within(list).getAllByRole('listitem')
+    expect(firstPage).toHaveLength(10)
+    expect(within(firstPage[0]).getByText('公告 1')).toBeInTheDocument()
+    expect(screen.queryByText('公告 11')).not.toBeInTheDocument()
+    expect(screen.getByText('第 1 / 2 页')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '下一页' }))
 
-    await screen.findByRole('link', { name: /第二页公告/ })
+    await screen.findByText('第 2 / 2 页')
+    const secondPage = within(screen.getByRole('list', { name: '公告列表' })).getAllByRole(
+      'listitem',
+    )
+    expect(within(secondPage[0]).getByText('公告 11')).toBeInTheDocument()
     expect(screen.getByTestId('probe').textContent).toContain('page=2')
-    expect(announcementUrls.some((url) => url.includes('page=2'))).toBe(true)
   })
 
   it('空列表展示空态', async () => {

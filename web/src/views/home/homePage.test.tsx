@@ -105,7 +105,7 @@ describe('S1 首页渲染与数据映射', () => {
 
     for (const name of [
       '幽影长弓 磁轨狙击',
-      '疾风原型 战术冲锋枪',
+      '疾风行动 战术冲锋枪',
       '暗夜猎手 限定皮肤',
       '破晓之环 典藏手办',
       '赛季队服',
@@ -135,7 +135,7 @@ describe('S2 手风琴切换与页面跳转', () => {
     await screen.findByRole('heading', { name: '幽影长弓 磁轨狙击' })
 
     const slice1 = screen.getByRole('heading', { name: '幽影长弓 磁轨狙击' }).closest('article')!
-    const slice2 = screen.getByRole('heading', { name: '疾风原型 战术冲锋枪' }).closest('article')!
+    const slice2 = screen.getByRole('heading', { name: '疾风行动 战术冲锋枪' }).closest('article')!
     expect(slice1).toHaveAttribute('aria-expanded', 'true')
     expect(slice2).toHaveAttribute('aria-expanded', 'false')
 
@@ -261,7 +261,41 @@ describe('S4 首屏公告竖栏', () => {
       '/announcements/1',
     )
     expect(screen.getAllByText('置顶')).toHaveLength(1)
-    expect(announcementUrls.some((query) => query.includes('size=6'))).toBe(true)
+    expect(announcementUrls.some((query) => query.includes('size=50'))).toBe(true)
+  })
+
+  it('置顶公告位于后续分页时仍展示在竖栏最前', async () => {
+    const items = Array.from({ length: 8 }, (_, index) => ({
+      id: index + 1,
+      title: `公告 ${index + 1}`,
+      pinned: index === 7,
+      publishedAt:
+        index === 7
+          ? '2026-11-01T02:00:00.000Z'
+          : `2026-12-${String(20 - index).padStart(2, '0')}T02:00:00.000Z`,
+    }))
+
+    server.use(
+      http.get('/api/announcements', ({ request }) => {
+        const url = new URL(request.url, 'http://localhost:3000')
+        const page = Number(url.searchParams.get('page') ?? '1')
+        const size = Number(url.searchParams.get('size') ?? '20')
+        const start = (page - 1) * size
+        return HttpResponse.json({
+          items: items.slice(start, start + size),
+          page,
+          size,
+          total: items.length,
+        })
+      }),
+    )
+
+    renderHome()
+    const aside = await screen.findByRole('complementary', { name: '公告' })
+    const links = within(aside).getAllByRole('link')
+
+    expect(links[0]).toHaveTextContent('公告 8')
+    expect(within(links[0]).getByText('置顶')).toBeInTheDocument()
   })
 
   it('点公告条目进入公告详情', async () => {

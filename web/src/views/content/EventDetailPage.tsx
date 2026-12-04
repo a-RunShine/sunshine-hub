@@ -1,19 +1,19 @@
 import { useParams } from 'react-router-dom'
 import { getEventDetail } from '@/api/content'
 import { EventCover } from '@/components/content/EventCover'
+import { EventStatusBadge } from '@/components/content/EventStatusBadge'
 import { ActionLink } from '@/components/common/ActionButton'
+import { ContentNotFound } from '@/components/common/ContentNotFound'
 import { PageState } from '@/components/common/PageState'
+import { useResource } from '@/hooks/useResource'
 import { formatDateTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
-import { remainingLabel, statusLabel } from './eventTime'
-import { useContentDetail } from './useContentDetail'
 
 export default function EventDetailPage() {
   const { eventId = '' } = useParams<{ eventId: string }>()
-  const { state, reload } = useContentDetail(
+  const { state, reload } = useResource(
     () => getEventDetail(eventId),
-    'EVENT_NOT_FOUND',
     [eventId],
+    { notFoundCode: 'EVENT_NOT_FOUND' },
   )
 
   if (state.status === 'loading') {
@@ -22,13 +22,12 @@ export default function EventDetailPage() {
 
   if (state.status === 'not-found') {
     return (
-      <div className="flex flex-col items-center gap-4 py-16 text-center">
-        <h1 className="text-[22px] font-semibold text-foreground">活动不存在</h1>
-        <p className="text-[13px] text-muted">这个活动可能已经下线，或链接有误。</p>
-        <ActionLink to="/events" intent="link">
-          返回活动列表
-        </ActionLink>
-      </div>
+      <ContentNotFound
+        title="活动不存在"
+        message="这个活动可能已经下线，或链接有误。"
+        backTo="/events"
+        backLabel="返回活动列表"
+      />
     )
   }
 
@@ -49,17 +48,7 @@ export default function EventDetailPage() {
 
       <header className="mt-7">
         <div className="flex flex-wrap items-center gap-3">
-          <span
-            className={cn(
-              'border px-1.5 py-0.5 text-[12px] font-medium',
-              event.ongoing ? 'border-accent/60 text-accent' : 'border-line-2 text-muted',
-            )}
-          >
-            {statusLabel(event.ongoing)}
-          </span>
-          {event.ongoing && (
-            <span className="text-[12px] tabular-nums text-[#c4cac6]">{remainingLabel(event)}</span>
-          )}
+          <EventStatusBadge event={event} />
           <span className="text-[12px] tabular-nums text-muted">
             {formatDateTime(event.startAt)} 至 {formatDateTime(event.endAt)}
           </span>
