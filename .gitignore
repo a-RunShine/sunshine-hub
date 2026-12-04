@@ -17,7 +17,7 @@ logs/
 .vscode/
 
 # 前端
-node_modules/
+node_modules
 dist/
 *.tsbuildinfo
 .oil-ui/

@@ -209,6 +209,118 @@ else
   fail "缺 GLOSSARY.md 的提示文案缺失"
 fi
 
+# --- --changed 模式：只扫新增行 ---
+fixture="$tmp/changed-repo"
+mkdir -p "$fixture/scripts"
+cp scripts/check-glossary.sh "$fixture/scripts/"
+cat >"$fixture/GLOSSARY.md" <<'MD'
+# Fixture
+
+**Campaign（售卖活动）**：
+一次有明确规则的售卖。
+_Avoid_: 促销、原型、系列、Drop、编号
+MD
+mkdir -p "$fixture/src"
+printf '历史行：促销文案\n' >"$fixture/src/base.md"
+git -C "$fixture" -c init.defaultBranch=main init -q
+git -C "$fixture" add -A
+git -C "$fixture" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -qm base
+
+mkdir -p "$fixture/docs/wiki" "$fixture/docs/adr"
+printf '本次新增原型与系列假数据\n新增 Drop 与 Dropped 字样\nDropped 不应命中\n收藏编号 A-001\n' >"$fixture/src/new.md"
+printf '墓碑里的促销引用\n' >"$fixture/docs/wiki/tombstone.md"
+printf '决策记录里的原型引用\n' >"$fixture/docs/adr/0001-tombstone.md"
+git -C "$fixture" add -A
+git -C "$fixture" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -qm change
+
+changed_out="$tmp/changed.out"
+( cd "$fixture" && ./scripts/check-glossary.sh --changed=HEAD~1 >"$changed_out" 2>&1 )
+changed_exit=$?
+
+if [ "$changed_exit" -eq 0 ]; then
+  pass "--changed 退出码 0（advisory 不变）"
+else
+  fail "--changed 退出码 ${changed_exit}（应为 0）"
+fi
+
+if grep -aq '^── 原型（' "$changed_out"; then
+  pass "--changed 报出新增行里的「原型」"
+else
+  fail "--changed 未报出新增行里的「原型」"
+fi
+
+if grep -aq '^── 系列（' "$changed_out"; then
+  pass "--changed 报出新增行里的「系列」"
+else
+  fail "--changed 未报出新增行里的「系列」"
+fi
+
+if grep -aq '^src/new.md:1: 本次新增原型与系列假数据$' "$changed_out"; then
+  pass "--changed 输出 path:line 与命中行"
+else
+  fail "--changed 未按 path:line 输出命中行"
+fi
+
+if grep -aq '^src/new.md:2: 新增 Drop 与 Dropped 字样$' "$changed_out"; then
+  pass "--changed 对英文词命中独立词 Drop"
+else
+  fail "--changed 未命中新增行的独立词 Drop"
+fi
+
+if grep -aq '^src/new.md:3:' "$changed_out"; then
+  fail "--changed 把 Dropped 当成独立词 Drop"
+else
+  pass "--changed 不把 Dropped 当成独立词 Drop"
+fi
+
+if grep -aq '^── 编号（' "$changed_out"; then
+  fail "--changed 未对「收藏编号」做复合词保护"
+else
+  pass "--changed 对「收藏编号」做复合词保护"
+fi
+
+if grep -aq '以上是本次新增行的候选，仍需人工判断' "$changed_out"; then
+  pass "--changed 末尾有「仍需人工判断」提示"
+else
+  fail "--changed 缺少末尾提示"
+fi
+
+if grep -aq 'src/base.md' "$changed_out"; then
+  fail "--changed 报了未改动的旧行（src/base.md）"
+else
+  pass "--changed 不报未改动的旧行"
+fi
+
+if grep -aq 'docs/wiki/tombstone.md' "$changed_out"; then
+  fail "--changed 扫了 docs/wiki/ 新增行"
+else
+  pass "--changed 跳过 docs/wiki/ 新增行"
+fi
+
+if grep -aq 'docs/adr/0001-tombstone.md' "$changed_out"; then
+  fail "--changed 扫了 docs/adr/ 新增行"
+else
+  pass "--changed 跳过 docs/adr/ 新增行"
+fi
+
+noop_out="$tmp/changed-noop.out"
+( cd "$fixture" && ./scripts/check-glossary.sh --changed=HEAD >"$noop_out" 2>&1 )
+noop_exit=$?
+if [ "$noop_exit" -eq 0 ] && grep -aq '本次新增行没有命中任何排除词' "$noop_out"; then
+  pass "--changed 无新增命中时输出 no-op"
+else
+  fail "--changed 无新增命中时缺少 no-op 提示（退出码 ${noop_exit}）"
+fi
+
+missing_out="$tmp/changed-missing.out"
+( cd "$fixture" && ./scripts/check-glossary.sh --changed >"$missing_out" 2>&1 )
+missing_exit=$?
+if [ "$missing_exit" -eq 0 ] && grep -aq '找不到基准 origin/main' "$missing_out"; then
+  pass "--changed 默认基准缺失时提示并退出 0"
+else
+  fail "--changed 默认基准缺失时行为不符（退出码 ${missing_exit}）"
+fi
+
 echo
 if [ "$failures" -eq 0 ]; then
   echo "全部断言通过。"

@@ -11,12 +11,39 @@
 # 所以先把「正名」从排除词里剔掉，只留真正不该出现的词。
 #
 # 用法：./scripts/check-glossary.sh
+#       ./scripts/check-glossary.sh --changed[=<base>]
+#
+# --changed 只扫 `git diff <base>...HEAD` 的新增行，默认 base 为 origin/main，
+# 并跳过 docs/wiki/ 与 docs/adr/。找不到 base 时提示并退出 0，保持 advisory。
 #
 # 测试专用开关：CHECK_GLOSSARY_FULL=1 跳过每词 head -3 截断，输出全部命中行。
 # 它只影响展示条数上限，不改变匹配规则、白名单、复合词保护与退出码；
 # 这是给测试断言取全量集合用的，日常运行不要带。
 
 set -uo pipefail
+
+mode=full
+changed_base=origin/main
+
+for arg in "$@"; do
+  case "$arg" in
+    --changed)
+      mode=changed
+      ;;
+    --changed=*)
+      mode=changed
+      base_arg=${arg#--changed=}
+      if [ -n "$base_arg" ]; then
+        changed_base=$base_arg
+      fi
+      ;;
+    *)
+      echo "未知参数：$arg" >&2
+      echo "用法：./scripts/check-glossary.sh [--changed[=<base>]]" >&2
+      exit 2
+      ;;
+  esac
+done
 
 cd "$(dirname "$0")/.." || exit 1
 
@@ -100,6 +127,127 @@ protected_compound_for() {
 terms=$(LC_ALL=C comm -23 \
   <(printf '%s\n' "$avoid" | LC_ALL=C sort -u) \
   <(printf '%s\n' "$canonical" "$allow_words" | LC_ALL=C sort -u))
+
+if [ "$mode" = "changed" ]; then
+  if ! git rev-parse --verify --quiet "${changed_base}^{commit}" >/dev/null; then
+    echo "找不到基准 ${changed_base}，跳过新增行扫描。"
+    echo "用 --changed=<ref> 指定一个已存在的分支或提交。"
+    exit 0
+  fi
+
+  diff_file=$(mktemp)
+  lines_file=$(mktemp)
+  trap 'rm -f "$diff_file" "$lines_file"' EXIT
+
+  git diff --unified=0 --no-color --no-ext-diff "${changed_base}...HEAD" -- . >"$diff_file"
+
+  python3 - "$diff_file" >"$lines_file" <<'PY'
+import sys
+
+
+def keep(path):
+    if path.startswith("docs/wiki/") or path.startswith("docs/adr/"):
+        return False
+    parts = path.split("/")
+    if any(p in ("node_modules", "dist", "target", ".git") for p in parts):
+        return False
+    name = parts[-1]
+    if name in ("GLOSSARY.md", "api.ts", "pnpm-lock.yaml") or name.endswith(".lock"):
+        return False
+    ext = name.rsplit(".", 1)[-1] if "." in name else ""
+    return ext in ("java", "ts", "tsx", "yaml", "yml", "md")
+
+
+path = None
+lineno = 0
+in_hunk = False
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
+    for raw in f:
+        line = raw.rstrip("\n")
+        if line.startswith("diff --git "):
+            in_hunk = False
+            continue
+        if line.startswith("@@ "):
+            try:
+                lineno = int(line.split(" +", 1)[1].split(" ", 1)[0].split(",")[0])
+            except (IndexError, ValueError):
+                lineno = 0
+            in_hunk = True
+            continue
+        if in_hunk:
+            if line.startswith("+"):
+                if path is not None and keep(path):
+                    print(f"{path}\t{lineno}\t{line[1:]}")
+                lineno += 1
+                continue
+            if line.startswith(" "):
+                lineno += 1
+                continue
+            if line.startswith("-") or line.startswith("\\"):
+                continue
+            in_hunk = False
+        if line.startswith("+++ "):
+            target = line[4:]
+            if target == "/dev/null":
+                path = None
+            else:
+                path = target[2:] if target.startswith("b/") else target
+        elif line.startswith("--- "):
+            continue
+PY
+
+  echo "扫描范围：${changed_base}...HEAD 的新增行（跳过 docs/wiki/ 与 docs/adr/）"
+  echo
+
+  found=0
+  while IFS= read -r term; do
+    [ -z "$term" ] && continue
+
+    ascii=0
+    [[ "$term" =~ ^[A-Za-z] ]] && ascii=1
+    compound=$(protected_compound_for "$term")
+
+    hits=$(awk -F'\t' -v term="$term" -v ascii="$ascii" -v compound="$compound" '
+      function esc(s,   out, i, c) {
+        out = ""
+        for (i = 1; i <= length(s); i++) {
+          c = substr(s, i, 1)
+          if (c ~ /[][\\.^$*+?(){}|]/) out = out "\\" c
+          else out = out c
+        }
+        return out
+      }
+      {
+        content = $0
+        sub(/^[^\t]*\t[^\t]*\t/, "", content)
+        if (compound != "" && index(content, compound) > 0) next
+        if (ascii) {
+          if (content ~ ("(^|[^A-Za-z0-9_])" esc(term) "([^A-Za-z0-9_]|$)")) {
+            print $1 ":" $2 ": " content
+          }
+        } else if (index(content, term) > 0) {
+          print $1 ":" $2 ": " content
+        }
+      }' "$lines_file")
+
+    n=$(printf '%s\n' "$hits" | grep -c . || true)
+    [ "$n" -eq 0 ] && continue
+
+    echo "── ${term}（${n} 处）"
+    printf '%s\n' "$hits"
+    echo
+    found=1
+  done <<< "$terms"
+
+  if [ "$found" -eq 1 ]; then
+    echo "以上是本次新增行的候选，仍需人工判断。"
+  else
+    echo "本次新增行没有命中任何排除词。"
+  fi
+
+  exit 0
+fi
 
 count=$(printf '%s\n' "$terms" | grep -c . || true)
 avoid_count=$(printf '%s\n' "$avoid" | grep -c . || true)
