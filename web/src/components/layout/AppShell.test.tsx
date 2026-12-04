@@ -89,6 +89,15 @@ describe('主导航与激活态', () => {
     expect(screen.getByRole('link', { name: '实体周边' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: '游戏道具' })).not.toHaveAttribute('aria-current', 'page')
   })
+
+  it('品牌位使用深底横版字标，链接可访问名保留品牌文案', () => {
+    renderShell('/')
+
+    const brand = screen.getByRole('link', { name: 'SUNSHINE FPS 军需站' })
+    const image = brand.querySelector('img')
+    expect(image).not.toBeNull()
+    expect(image).toHaveAttribute('src', '/brand/shine-gaming-horizontal-dark.png')
+  })
 })
 
 describe('个人账户头像菜单开关与入口', () => {

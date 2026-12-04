@@ -179,7 +179,7 @@ describe('S3 三态与重试', () => {
     renderHome()
 
     await screen.findByText('暂时没有内容，稍后再来看看')
-    expect(document.querySelector('svg')).not.toBeNull()
+    expect(document.querySelector('img[src="/brand/shine-icon-02.png"]')).not.toBeNull()
   })
 
   it('精选商品 500：错误文案 + 重试按钮，点击后重新请求', async () => {
@@ -227,7 +227,7 @@ describe('S3 三态与重试', () => {
     renderHome()
 
     await screen.findByText('暂时没有内容，稍后再来看看')
-    expect(document.querySelector('svg')).not.toBeNull()
+    expect(document.querySelector('img[src="/brand/shine-icon-02.png"]')).not.toBeNull()
   })
 
   it('upcoming 500：错误文案 + 重试按钮，点击后重新请求', async () => {

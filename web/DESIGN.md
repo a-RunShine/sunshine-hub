@@ -22,7 +22,7 @@
 ## 3. 可复用组件边界
 
 - `src/components/ui/*` 保持 shadcn 官方源码，不做业务魔改。
-- `src/components/` 根目录放极少全站共享基础组件：`BrandMark`、`Price`（`default` 普通展位 `22px` 骨白、`hero` 主打横幅与手风琴 `26px`、`compact` 收起窄条 `13px #c4cac6`）。
+- `src/components/` 根目录放极少全站共享基础组件：`BrandMark`、`BrandWordmark`（深底 / 浅底 / 单色三种横版字标）、`Price`（`default` 普通展位 `22px` 骨白、`hero` 主打横幅与手风琴 `26px`、`compact` 收起窄条 `13px #c4cac6`）。
 - 业务包装与视觉基元放在 `src/components/common/` 与 `src/components/product/`：
   - `DiagonalSurface`：统一首页海报、手风琴展柜、商品展位、主打横幅与活动卡的斜切暗面 + `1px #252b28` SVG 基准线。
   - `ProductCover`：统一商品封面图片（区分虚拟悬空投影与实体棚拍羽化）与无图剪影兜底（按 `ProductKind` 回退，不按 `categoryId` 硬编码）。
