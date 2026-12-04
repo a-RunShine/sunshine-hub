@@ -13,8 +13,11 @@ import type { MockScenario } from './scenarios'
 
 type ProductSummary = components['schemas']['ProductSummary']
 type ProductDetail = components['schemas']['ProductDetail']
+type ProductInput = components['schemas']['ProductInput']
 type Category = components['schemas']['Category']
 type CategoryInput = components['schemas']['CategoryInput']
+type Subject = components['schemas']['Subject']
+type SubjectInput = components['schemas']['SubjectInput']
 type Me = components['schemas']['Me']
 type RegisterInput = paths['/auth/register']['post']['requestBody']['content']['application/json']
 type LoginInput = paths['/auth/login']['post']['requestBody']['content']['application/json']
@@ -38,6 +41,8 @@ interface SeedOrder {
   status: OrderStatus
   addressId: number
 }
+
+type SeedProduct = ProductSummary & { description: string }
 
 export interface HandlerSeed {
   addresses?: Address[]
@@ -182,60 +187,91 @@ const discountCampaign: SimpleCampaignDetail = {
   reserved: null,
 }
 
-const products: ProductSummary[] = [
+const products: SeedProduct[] = [
   {
     id: 4,
     name: '幽影长弓 磁轨狙击',
     kind: 'VIRTUAL',
     categoryId: 1,
+    subjectIds: [1],
     coverUrl: '/assets/weapon-sniper.png',
     minPrice: 16800,
     limited: true,
+    description: 'AWP 专属磁轨充能涂装，拉栓伴随冷蓝电弧与计数面板。',
   },
   {
     id: 5,
     name: '疾风原型 战术冲锋枪',
     kind: 'VIRTUAL',
     categoryId: 1,
+    subjectIds: [3],
     coverUrl: '/assets/weapon-smg.png',
     minPrice: 8800,
     limited: false,
+    description: 'Vector 高射速冲锋枪涂装，碳纤维护木搭配琥珀导轨刻度。',
   },
   {
     id: 1,
     name: '暗夜猎手 限定皮肤',
     kind: 'VIRTUAL',
     categoryId: 1,
+    subjectIds: [2],
     coverUrl: '/assets/rifle-trim.png',
     minPrice: 12800,
     limited: true,
+    description: 'M4A1 消音步枪黑曜定制涂装，含夜视准星与专属检视动作。',
   },
   {
     id: 2,
     name: '破晓之环 典藏手办',
     kind: 'PHYSICAL',
     categoryId: 4,
+    subjectIds: [6],
     coverUrl: '/assets/product-figurine.png',
     minPrice: 59900,
     limited: true,
+    description: '1/6 比例角色铁驭实体手办，含磁轨步枪替换件与金属底座铭牌。',
   },
   {
     id: 3,
     name: '赛季队服',
     kind: 'PHYSICAL',
     categoryId: 5,
+    subjectIds: [],
     coverUrl: '/assets/product-jersey.png',
     minPrice: 19900,
     limited: false,
+    description: 'Sunshine 职业联赛官方主客场队服，通用服饰，不绑定武器或角色主题。',
+  },
+  {
+    id: 6,
+    name: '黑曜双枪典藏套装',
+    kind: 'VIRTUAL',
+    categoryId: 1,
+    subjectIds: [1, 2],
+    coverUrl: '/assets/rifle-trim.png',
+    minPrice: 26800,
+    limited: true,
+    description: 'AWP 与 M4A1 双枪联动涂装礼盒，同系列黑曜纹样。',
   },
 ]
 
 const initialCategories: Category[] = [
-  { id: 1, name: '武器皮肤', sortOrder: 1 },
-  { id: 2, name: '角色皮肤', sortOrder: 2 },
-  { id: 3, name: '徽章', sortOrder: 3 },
-  { id: 4, name: '手办', sortOrder: 4 },
-  { id: 5, name: '服饰', sortOrder: 5 },
+  { id: 1, name: '武器皮肤', kind: 'VIRTUAL', sortOrder: 1 },
+  { id: 2, name: '角色皮肤', kind: 'VIRTUAL', sortOrder: 2 },
+  { id: 3, name: '徽章', kind: 'PHYSICAL', sortOrder: 3 },
+  { id: 4, name: '手办', kind: 'PHYSICAL', sortOrder: 4 },
+  { id: 5, name: '服饰', kind: 'PHYSICAL', sortOrder: 5 },
+]
+
+const initialSubjects: Subject[] = [
+  { id: 1, name: 'AWP', kind: 'FIREARM', sortOrder: 1 },
+  { id: 2, name: 'M4A1', kind: 'FIREARM', sortOrder: 2 },
+  { id: 3, name: 'Vector', kind: 'FIREARM', sortOrder: 3 },
+  { id: 4, name: 'AK-47', kind: 'FIREARM', sortOrder: 4 },
+  { id: 5, name: '暗夜爪刀', kind: 'MELEE', sortOrder: 5 },
+  { id: 6, name: '铁驭', kind: 'CHARACTER', sortOrder: 6 },
+  { id: 7, name: '幽影', kind: 'CHARACTER', sortOrder: 7 },
 ]
 
 const initialAddresses: SeedAddress[] = [
@@ -428,6 +464,9 @@ export function createHandlers(
   }
   const categories = new Map<number, Category>(initialCategories.map((c) => [c.id, c]))
   let nextCategoryId = initialCategories.length + 1
+  const subjects = new Map<number, Subject>(initialSubjects.map((s) => [s.id, s]))
+  let nextSubjectId = Math.max(...initialSubjects.map((s) => s.id)) + 1
+  const catalogProducts = new Map<number, SeedProduct>(products.map((p) => [p.id, { ...p }]))
   const seedAddresses: SeedAddress[] = (seed?.addresses ?? initialAddresses).map((address, index) => ({
     ...address,
     createdAt: index + 1,
@@ -452,6 +491,33 @@ export function createHandlers(
     isDefault: address.isDefault,
   })
 
+  const toSummary = (product: SeedProduct): ProductSummary => ({
+    id: product.id,
+    name: product.name,
+    kind: product.kind,
+    categoryId: product.categoryId,
+    subjectIds: product.subjectIds,
+    coverUrl: product.coverUrl,
+    minPrice: product.minPrice,
+    limited: product.limited,
+  })
+
+  const toDetail = (product: SeedProduct): ProductDetail => ({
+    ...toSummary(product),
+    description: product.description,
+    totalLimit: product.limited ? 5000 : null,
+    purchaseLimit: product.kind === 'VIRTUAL' ? 1 : null,
+    skus: [
+      {
+        id: product.id * 10,
+        name: product.kind === 'VIRTUAL' ? '默认' : '黑色 L 码',
+        attrs: product.kind === 'VIRTUAL' ? {} : { 颜色: '黑', 尺码: 'L' },
+        price: product.minPrice,
+        stock: 100,
+      },
+    ],
+  })
+
   const detailWithReserved = (
     base: FlashCampaignDetail | SimpleCampaignDetail,
     campaignId: number,
@@ -466,50 +532,64 @@ export function createHandlers(
       const url = new URL(request.url, 'http://localhost:3000')
       const kind = url.searchParams.get('kind')
       const categoryId = url.searchParams.get('categoryId')
+      const subjectId = url.searchParams.get('subjectId')
+      const limited = url.searchParams.get('limited')
+      const keyword = (url.searchParams.get('keyword') ?? '').trim().toLowerCase()
       const pageRaw = Number(url.searchParams.get('page') ?? '1')
       const sizeRaw = Number(url.searchParams.get('size') ?? '20')
       const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1
       const size = Number.isInteger(sizeRaw) && sizeRaw >= 1 ? sizeRaw : 20
-      let filtered = products
+
+      let filtered = [...catalogProducts.values()]
       if (kind !== null) filtered = filtered.filter((p) => p.kind === kind)
       if (categoryId !== null) {
         filtered = filtered.filter((p) => p.categoryId === Number(categoryId))
       }
+      if (subjectId !== null) {
+        filtered = filtered.filter((p) => p.subjectIds.includes(Number(subjectId)))
+      }
+      if (limited === 'true') filtered = filtered.filter((p) => p.limited)
+      if (limited === 'false') filtered = filtered.filter((p) => !p.limited)
+      if (keyword.length > 0) {
+        filtered = filtered.filter(
+          (p) =>
+            p.name.toLowerCase().includes(keyword) ||
+            p.description.toLowerCase().includes(keyword),
+        )
+      }
+
       const start = (page - 1) * size
-      const items = filtered.slice(start, start + size)
+      const items = filtered.slice(start, start + size).map(toSummary)
       return HttpResponse.json({ items, page, size, total: filtered.length })
     }),
 
-    http.get('/api/categories', () => {
-      const sorted = [...categories.values()].sort((a, b) => a.sortOrder - b.sortOrder)
+    http.get('/api/subjects', ({ request }) => {
+      const url = new URL(request.url, 'http://localhost:3000')
+      const kind = url.searchParams.get('kind')
+      const sorted = [...subjects.values()]
+        .filter((subject) => kind === null || subject.kind === kind)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+      return HttpResponse.json(sorted)
+    }),
+
+    http.get('/api/categories', ({ request }) => {
+      const url = new URL(request.url, 'http://localhost:3000')
+      const kind = url.searchParams.get('kind')
+      const sorted = [...categories.values()]
+        .filter((category) => kind === null || category.kind === kind)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
       return HttpResponse.json(sorted)
     }),
 
     http.get('/api/products/:productId', ({ params }) => {
-      const id = Number(params.productId)
-      const product = products.find((p) => p.id === id)
+      const product = catalogProducts.get(Number(params.productId))
       if (!product) {
         return HttpResponse.json(
           { code: 'PRODUCT_NOT_FOUND', message: '商品不存在' },
           { status: 404 },
         )
       }
-      const detail: ProductDetail = {
-        ...product,
-        description: '假数据，仅用于前端开发',
-        totalLimit: product.limited ? 5000 : null,
-        purchaseLimit: product.kind === 'VIRTUAL' ? 1 : null,
-        skus: [
-          {
-            id: id * 10,
-            name: product.kind === 'VIRTUAL' ? '默认' : '黑色 L 码',
-            attrs: product.kind === 'VIRTUAL' ? {} : { 颜色: '黑', 尺码: 'L' },
-            price: product.minPrice,
-            stock: 100,
-          },
-        ],
-      }
-      return HttpResponse.json(detail)
+      return HttpResponse.json(toDetail(product))
     }),
 
     http.post('/api/admin/categories', async ({ request }) => {
@@ -523,7 +603,12 @@ export function createHandlers(
         )
       }
       const body = (await request.json()) as CategoryInput
-      const created: Category = { id: nextCategoryId++, name: body.name, sortOrder: body.sortOrder }
+      const created: Category = {
+        id: nextCategoryId++,
+        name: body.name,
+        kind: body.kind,
+        sortOrder: body.sortOrder,
+      }
       categories.set(created.id, created)
       return HttpResponse.json(created, { status: 201 })
     }),
@@ -544,7 +629,17 @@ export function createHandlers(
         return jsonError(404, 'CATEGORY_NOT_FOUND', '分类不存在')
       }
       const body = (await request.json()) as CategoryInput
-      const updated: Category = { ...existing, name: body.name, sortOrder: body.sortOrder }
+      const nextKind = body.kind ?? existing.kind
+      const referenced = [...catalogProducts.values()].some((p) => p.categoryId === id)
+      if (nextKind !== existing.kind && referenced) {
+        return jsonError(409, 'CATEGORY_IN_USE', '分类下还有商品，不能改变商品形态')
+      }
+      const updated: Category = {
+        ...existing,
+        name: body.name,
+        kind: nextKind,
+        sortOrder: body.sortOrder,
+      }
       categories.set(id, updated)
       return HttpResponse.json(updated, { status: 200 })
     }),
@@ -563,12 +658,85 @@ export function createHandlers(
       if (!categories.has(id)) {
         return jsonError(404, 'CATEGORY_NOT_FOUND', '分类不存在')
       }
-      const referenced = products.some((p) => p.categoryId === id)
+      const referenced = [...catalogProducts.values()].some((p) => p.categoryId === id)
       if (referenced) {
         return jsonError(409, 'CATEGORY_IN_USE', '分类下还有商品，先迁移商品再删除')
       }
       categories.delete(id)
       return new HttpResponse(null, { status: 204 })
+    }),
+
+    http.post('/api/admin/subjects', async ({ request }) => {
+      const body = (await request.json()) as SubjectInput
+      const created: Subject = {
+        id: nextSubjectId++,
+        name: body.name,
+        kind: body.kind,
+        sortOrder: body.sortOrder,
+      }
+      subjects.set(created.id, created)
+      return HttpResponse.json(created, { status: 201 })
+    }),
+
+    http.put('/api/admin/subjects/:subjectId', async ({ request, params }) => {
+      const id = Number(params.subjectId)
+      const existing = subjects.get(id)
+      if (!existing) {
+        return jsonError(404, 'SUBJECT_NOT_FOUND', '游戏主体不存在')
+      }
+      const body = (await request.json()) as SubjectInput
+      const updated: Subject = {
+        ...existing,
+        name: body.name,
+        kind: body.kind,
+        sortOrder: body.sortOrder,
+      }
+      subjects.set(id, updated)
+      return HttpResponse.json(updated, { status: 200 })
+    }),
+
+    http.delete('/api/admin/subjects/:subjectId', ({ params }) => {
+      const id = Number(params.subjectId)
+      if (!subjects.has(id)) {
+        return jsonError(404, 'SUBJECT_NOT_FOUND', '游戏主体不存在')
+      }
+      const referenced = [...catalogProducts.values()].some((p) => p.subjectIds.includes(id))
+      if (referenced) {
+        return jsonError(409, 'SUBJECT_IN_USE', '游戏主体下还有商品，先迁移商品再删除')
+      }
+      subjects.delete(id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+
+    http.put('/api/admin/products/:productId', async ({ request, params }) => {
+      const id = Number(params.productId)
+      const existing = catalogProducts.get(id)
+      if (!existing) {
+        return jsonError(404, 'PRODUCT_NOT_FOUND', '商品不存在')
+      }
+      const body = (await request.json()) as ProductInput
+      const category = categories.get(body.categoryId)
+      if (!category) {
+        return jsonError(404, 'CATEGORY_NOT_FOUND', '分类不存在')
+      }
+      if (category.kind !== body.kind) {
+        return jsonError(400, 'CATEGORY_KIND_MISMATCH', '商品形态与分类不一致')
+      }
+      const subjectIds = [...new Set(body.subjectIds ?? [])].sort((a, b) => a - b)
+      if (subjectIds.some((subjectId) => !subjects.has(subjectId))) {
+        return jsonError(404, 'SUBJECT_NOT_FOUND', '游戏主体不存在')
+      }
+      const updated: SeedProduct = {
+        ...existing,
+        name: body.name,
+        kind: body.kind,
+        categoryId: body.categoryId,
+        subjectIds,
+        description: body.description,
+        coverUrl: body.coverUrl,
+      }
+      catalogProducts.set(id, updated)
+      return HttpResponse.json(toDetail(updated), { status: 200 })
     }),
 
     http.get('/api/addresses', () => {

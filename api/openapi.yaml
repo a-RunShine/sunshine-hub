@@ -197,6 +197,22 @@ paths:
           schema:
             type: integer
             format: int64
+        - name: keyword
+          in: query
+          description: 全库检索。去掉首尾空白后为空视为未提供；对商品 name 与 description 做不区分大小写的子串匹配，不匹配 Category 或 Sku 名称。与其它筛选为 AND 组合。
+          schema:
+            type: string
+        - name: subjectId
+          in: query
+          description: 按游戏主体筛选，匹配 subjectIds 包含该 id 的商品；与其它筛选为 AND 组合。
+          schema:
+            type: integer
+            format: int64
+        - name: limited
+          in: query
+          description: 按是否限量筛选；true 只看限量，false 只看非限量，缺省不筛选。
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -229,12 +245,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /subjects:
+    get:
+      tags: [catalog]
+      summary: 游戏主体列表
+      description: 游戏主体由运营维护，加主体不需要改契约。不分页，直接返回数组，按 sortOrder 升序。
+      security: []
+      parameters:
+        - name: kind
+          in: query
+          description: 按主体类别筛选；缺省返回全部类别。
+          schema:
+            $ref: '#/components/schemas/SubjectKind'
+      responses:
+        '200':
+          description: 按 sortOrder 升序
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subject'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /categories:
     get:
       tags: [catalog]
       summary: 分类列表
       description: 分类由运营维护，加分类不需要改契约。不分页，直接返回数组，按 sortOrder 升序。
       security: []
+      parameters:
+        - name: kind
+          in: query
+          description: 按商品形态筛选分类；缺省返回全部分类。
+          schema:
+            $ref: '#/components/schemas/ProductKind'
       responses:
         '200':
           description: 按 sortOrder 升序
@@ -897,8 +942,54 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductDetail'
+        '400':
+          description: product.kind 与 category.kind 不一致。code：CATEGORY_KIND_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          description: categoryId 或 subjectIds 引用的资源不存在。code：CATEGORY_NOT_FOUND、SUBJECT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/products/{productId}:
+    put:
+      tags: [admin]
+      summary: 更新商品
+      description: 复用 ProductInput 整体替换；用于在删除未使用的分类或主体之前迁移既有商品。product.kind 必须与 category.kind 一致，subjectIds 去重后校验存在性。
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductInput'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        '400':
+          description: product.kind 与 category.kind 不一致。code：CATEGORY_KIND_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 商品、分类或游戏主体不存在。code：PRODUCT_NOT_FOUND、CATEGORY_NOT_FOUND、SUBJECT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /admin/products/{productId}/skus:
     post:
       tags: [admin]
@@ -924,6 +1015,76 @@ paths:
                   $ref: '#/components/schemas/Sku'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/subjects:
+    post:
+      tags: [admin]
+      summary: 新增游戏主体
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectInput'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/subjects/{subjectId}:
+    put:
+      tags: [admin]
+      summary: 更新游戏主体
+      description: 名称、类别与排序可改，id 不变；商品引用的是 id，改名不影响既有商品的关联。
+      parameters:
+        - $ref: '#/components/parameters/SubjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectInput'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 游戏主体不存在。code：SUBJECT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags: [admin]
+      summary: 删除游戏主体
+      description: 仍被商品引用时拒绝删除，先迁移商品再删除；不做逻辑删除，不做级联解绑。
+      parameters:
+        - $ref: '#/components/parameters/SubjectId'
+      responses:
+        '204':
+          description: 已删除
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 游戏主体不存在。code：SUBJECT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 游戏主体仍被商品引用，先迁移商品再删除。code：SUBJECT_IN_USE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /admin/categories:
     post:
       tags: [admin]
@@ -947,7 +1108,8 @@ paths:
     put:
       tags: [admin]
       summary: 更新分类
-      description: 名称与排序可改，id 不变；商品引用的是 id，改名不影响既有商品归属。
+      description: 名称、商品形态与排序可改，id 不变；商品引用的是 id，改名不影响既有商品归属。已有商品引用该分类时不允许改变 kind。
+
       parameters:
         - $ref: '#/components/parameters/CategoryId'
       requestBody:
@@ -967,6 +1129,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           description: 分类不存在。code：CATEGORY_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 分类下还有商品，不能改变 kind；先迁移商品再更新。code：CATEGORY_IN_USE
           content:
             application/json:
               schema:
@@ -1261,6 +1429,13 @@ components:
       schema:
         type: integer
         format: int64
+    SubjectId:
+      name: subjectId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
     CampaignId:
       name: campaignId
       in: path
@@ -1355,6 +1530,9 @@ components:
         - PRODUCT_NOT_FOUND
         - CATEGORY_NOT_FOUND
         - CATEGORY_IN_USE
+        - CATEGORY_KIND_MISMATCH
+        - SUBJECT_NOT_FOUND
+        - SUBJECT_IN_USE
         - CAMPAIGN_NOT_FOUND
         - CAMPAIGN_NOT_STARTED
         - CAMPAIGN_ENDED
@@ -1396,29 +1574,62 @@ components:
     ProductKind:
       type: string
       enum: [VIRTUAL, PHYSICAL]
-    Category:
+    SubjectKind:
+      type: string
+      description: 游戏主体的闭集类别。
+      enum: [FIREARM, MELEE, CHARACTER]
+    Subject:
       type: object
-      required: [id, name, sortOrder]
+      required: [id, name, kind, sortOrder]
       properties:
         id:
           type: integer
           format: int64
         name:
           type: string
+        kind:
+          $ref: '#/components/schemas/SubjectKind'
+        sortOrder:
+          type: integer
+          description: 列表按该值升序
+    SubjectInput:
+      type: object
+      required: [name, kind, sortOrder]
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/SubjectKind'
+        sortOrder:
+          type: integer
+    Category:
+      type: object
+      required: [id, name, kind, sortOrder]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProductKind'
+          description: 该分类只陈列对应形态的商品；商品与分类的 kind 必须一致。
         sortOrder:
           type: integer
           description: 列表按该值升序
     CategoryInput:
       type: object
-      required: [name, sortOrder]
+      required: [name, kind, sortOrder]
       properties:
         name:
           type: string
+        kind:
+          $ref: '#/components/schemas/ProductKind'
         sortOrder:
           type: integer
     ProductSummary:
       type: object
-      required: [id, name, kind, categoryId, coverUrl, minPrice, limited]
+      required: [id, name, kind, categoryId, subjectIds, coverUrl, minPrice, limited]
       properties:
         id:
           type: integer
@@ -1431,6 +1642,12 @@ components:
           type: integer
           format: int64
           description: 所属分类的 id
+        subjectIds:
+          type: array
+          description: 关联的游戏主体 id，0..N 个，按 id 升序去重。
+          items:
+            type: integer
+            format: int64
         coverUrl:
           type: string
         minPrice:
@@ -1456,7 +1673,7 @@ components:
           type: integer
     ProductDetail:
       type: object
-      required: [id, name, kind, categoryId, description, coverUrl, skus, limited]
+      required: [id, name, kind, categoryId, subjectIds, description, coverUrl, skus, limited]
       properties:
         id:
           type: integer
@@ -1469,6 +1686,12 @@ components:
           type: integer
           format: int64
           description: 所属分类的 id
+        subjectIds:
+          type: array
+          description: 关联的游戏主体 id，0..N 个，按 id 升序去重。
+          items:
+            type: integer
+            format: int64
         description:
           type: string
         coverUrl:
@@ -1498,6 +1721,13 @@ components:
           type: integer
           format: int64
           description: 所属分类的 id
+        subjectIds:
+          type: array
+          description: 关联的游戏主体 id，可省略，默认空数组；服务端去重并校验存在性。
+          default: []
+          items:
+            type: integer
+            format: int64
         description:
           type: string
         coverUrl:

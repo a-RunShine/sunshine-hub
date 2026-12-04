@@ -45,7 +45,9 @@ function renderShell(initialEntry = '/', layout?: 'default' | 'full-bleed') {
         ),
         children: [
           { path: '/', element: <div>首页内容</div> },
-          { path: '/products', element: <div>商品列表内容</div> },
+          { path: '/virtual', element: <div>游戏道具内容</div> },
+          { path: '/merch', element: <div>实体周边内容</div> },
+          { path: '/products', element: <div>旧商品列表内容</div> },
           { path: '/orders', element: <div>订单页</div> },
           { path: '/items', element: <div>库存页</div> },
           { path: '/fulfillments', element: <div>履约单页</div> },
@@ -59,22 +61,33 @@ function renderShell(initialEntry = '/', layout?: 'default' | 'full-bleed') {
 }
 
 describe('主导航与激活态', () => {
-  it('首页路由高亮「首页」，「全部商品」不误高亮', () => {
+  it('首页路由高亮「首页」，两个分馆入口不误高亮', () => {
     renderShell('/')
 
     const homeLink = screen.getByRole('link', { name: '首页' })
-    const productsLink = screen.getByRole('link', { name: '全部商品' })
+    const virtualLink = screen.getByRole('link', { name: '游戏道具' })
+    const merchLink = screen.getByRole('link', { name: '实体周边' })
     expect(homeLink).toHaveAttribute('href', '/')
     expect(homeLink).toHaveAttribute('aria-current', 'page')
-    expect(productsLink).toHaveAttribute('href', '/products')
-    expect(productsLink).not.toHaveAttribute('aria-current', 'page')
+    expect(virtualLink).toHaveAttribute('href', '/virtual')
+    expect(virtualLink).not.toHaveAttribute('aria-current', 'page')
+    expect(merchLink).toHaveAttribute('href', '/merch')
+    expect(merchLink).not.toHaveAttribute('aria-current', 'page')
   })
 
-  it('/products 路由高亮「全部商品」，「首页」不误高亮', () => {
-    renderShell('/products')
+  it('/virtual 路由高亮「游戏道具」，其余导航不误高亮', () => {
+    renderShell('/virtual')
 
-    expect(screen.getByRole('link', { name: '全部商品' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '游戏道具' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: '首页' })).not.toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '实体周边' })).not.toHaveAttribute('aria-current', 'page')
+  })
+
+  it('/merch 路由高亮「实体周边」', () => {
+    renderShell('/merch')
+
+    expect(screen.getByRole('link', { name: '实体周边' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '游戏道具' })).not.toHaveAttribute('aria-current', 'page')
   })
 })
 
@@ -110,9 +123,9 @@ describe('个人账户头像菜单开关与入口', () => {
 
     fireEvent.click(toggle)
     expect(screen.getByRole('menu')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: '全部商品' }))
+    fireEvent.click(screen.getByRole('link', { name: '游戏道具' }))
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '全部商品' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '游戏道具' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('匿名态显示带 next 回跳参数的登录链接与「未登录访客」，不显示退出', () => {
@@ -177,7 +190,7 @@ describe('个人账户头像菜单开关与入口', () => {
     )
     useAuth.getState().setMe({ id: 1, username: 'demo', realNameVerified: false })
     useAuth.getState().setStatus('ready')
-    renderShell('/products')
+    renderShell('/virtual')
 
     fireEvent.click(screen.getByRole('button', { name: '个人账户菜单' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /退出/ }))
@@ -185,7 +198,7 @@ describe('个人账户头像菜单开关与入口', () => {
     await waitFor(() => expect(useAuth.getState().me).toBeNull())
     expect(useAuth.getState().status).toBe('ready')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByText('商品列表内容')).toBeInTheDocument()
+    expect(screen.getByText('游戏道具内容')).toBeInTheDocument()
   })
 })
 
@@ -225,7 +238,7 @@ describe('滚动显隐与布局形态', () => {
     fireEvent.scroll(window)
     expect(header.className).toContain('-translate-y-full')
 
-    fireEvent.click(screen.getByRole('link', { name: '全部商品' }))
+    fireEvent.click(screen.getByRole('link', { name: '游戏道具' }))
     expect(header.className).toContain('translate-y-0')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })

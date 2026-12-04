@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils'
 
 const NAV_ITEMS = [
   { to: '/', label: '首页', end: true },
-  { to: '/products', label: '全部商品', end: false },
+  { to: '/virtual', label: '游戏道具', end: true },
+  { to: '/merch', label: '实体周边', end: true },
 ] as const
 
 const ACCOUNT_MENU_ITEMS = [
