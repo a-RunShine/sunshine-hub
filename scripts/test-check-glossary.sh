@@ -209,7 +209,6 @@ else
   fail "缺 GLOSSARY.md 的提示文案缺失"
 fi
 
-# --- --changed 模式：只扫新增行 ---
 fixture="$tmp/changed-repo"
 mkdir -p "$fixture/scripts"
 cp scripts/check-glossary.sh "$fixture/scripts/"
@@ -222,6 +221,7 @@ _Avoid_: 促销、原型、系列、Drop、编号
 MD
 mkdir -p "$fixture/src"
 printf '历史行：促销文案\n' >"$fixture/src/base.md"
+printf '保留旧行：促销文案\n另一条旧行\n' >"$fixture/src/edited.md"
 git -C "$fixture" -c init.defaultBranch=main init -q
 git -C "$fixture" add -A
 git -C "$fixture" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -qm base
@@ -230,6 +230,7 @@ mkdir -p "$fixture/docs/wiki" "$fixture/docs/adr"
 printf '本次新增原型与系列假数据\n新增 Drop 与 Dropped 字样\nDropped 不应命中\n收藏编号 A-001\n' >"$fixture/src/new.md"
 printf '墓碑里的促销引用\n' >"$fixture/docs/wiki/tombstone.md"
 printf '决策记录里的原型引用\n' >"$fixture/docs/adr/0001-tombstone.md"
+printf '保留旧行：促销文案\n另一条旧行\n新增行：原型出现\n' >"$fixture/src/edited.md"
 git -C "$fixture" add -A
 git -C "$fixture" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -qm change
 
@@ -289,6 +290,18 @@ if grep -aq 'src/base.md' "$changed_out"; then
   fail "--changed 报了未改动的旧行（src/base.md）"
 else
   pass "--changed 不报未改动的旧行"
+fi
+
+if grep -aq '^src/edited.md:3: 新增行：原型出现$' "$changed_out"; then
+  pass "--changed 报出改动文件的新增行（行号正确）"
+else
+  fail "--changed 未正确报出改动文件的新增行"
+fi
+
+if grep -aq '^src/edited.md:1:' "$changed_out"; then
+  fail "--changed 报了改动文件里保留的旧行（src/edited.md:1）"
+else
+  pass "--changed 不报改动文件里保留的旧行"
 fi
 
 if grep -aq 'docs/wiki/tombstone.md' "$changed_out"; then

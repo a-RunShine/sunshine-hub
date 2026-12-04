@@ -119,7 +119,9 @@ jobs:
 
       - name: 扫本次新增行的术语候选
         if: github.event_name == 'pull_request'
-        run: ./scripts/check-glossary.sh --changed=origin/main
+        run: |
+          git rev-parse --verify origin/main
+          ./scripts/check-glossary.sh --changed=origin/main
 
       # 上面那条是 advisory，永远不会红，所以脚本自己坏了也不会有人知道。
       # 这条钉住它的行为：命中即 fail。它已经抓出过两个真实缺陷

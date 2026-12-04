@@ -139,13 +139,13 @@ if [ "$mode" = "changed" ]; then
   lines_file=$(mktemp)
   trap 'rm -f "$diff_file" "$lines_file"' EXIT
 
-  git diff --unified=0 --no-color --no-ext-diff "${changed_base}...HEAD" -- . >"$diff_file"
+  git -c core.quotePath=false diff --unified=0 --no-color --no-ext-diff "${changed_base}...HEAD" -- . >"$diff_file"
 
   python3 - "$diff_file" >"$lines_file" <<'PY'
 import sys
 
 
-def keep(path):
+def should_scan_path(path):
     if path.startswith("docs/wiki/") or path.startswith("docs/adr/"):
         return False
     parts = path.split("/")
@@ -177,7 +177,7 @@ with open(sys.argv[1], encoding="utf-8", errors="replace") as f:
             continue
         if in_hunk:
             if line.startswith("+"):
-                if path is not None and keep(path):
+                if path is not None and should_scan_path(path):
                     print(f"{path}\t{lineno}\t{line[1:]}")
                 lineno += 1
                 continue
