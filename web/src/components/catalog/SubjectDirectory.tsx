@@ -10,11 +10,15 @@ const SUBJECT_KIND_LABEL: Record<SubjectKind, string> = {
 
 const SUBJECT_KIND_ORDER: readonly SubjectKind[] = ['FIREARM', 'MELEE', 'CHARACTER']
 
+export interface SubjectCounts {
+  readonly perSubject: ReadonlyMap<number, number>
+  readonly perKind: ReadonlyMap<SubjectKind, number>
+  readonly total: number
+}
+
 interface SubjectDirectoryProps {
   readonly subjects: readonly Subject[]
-  readonly perSubjectCounts: ReadonlyMap<number, number>
-  readonly perKindCounts: ReadonlyMap<SubjectKind, number>
-  readonly totalCount: number
+  readonly counts: SubjectCounts
   readonly selectedSubjectId: number | undefined
   readonly onSelectSubject: (subjectId: number | undefined) => void
   readonly open: boolean
@@ -22,9 +26,7 @@ interface SubjectDirectoryProps {
 
 export function SubjectDirectory({
   subjects,
-  perSubjectCounts,
-  perKindCounts,
-  totalCount,
+  counts,
   selectedSubjectId,
   onSelectSubject,
   open,
@@ -113,14 +115,14 @@ export function SubjectDirectory({
         )}
       >
         <span>全部主题</span>
-        <span className="font-mono text-[12px] tabular-nums text-muted">{totalCount}</span>
+        <span className="font-mono text-[12px] tabular-nums text-muted">{counts.total}</span>
       </button>
 
       <div className="space-y-2">
         {visibleKinds.map((kind) => {
           const kindSubjects = matchingSubjects.filter((subject) => subject.kind === kind)
           const isExpanded = normalizedQuery !== '' || expanded[kind]
-          const kindCount = perKindCounts.get(kind) ?? 0
+          const kindCount = counts.perKind.get(kind) ?? 0
 
           return (
             <div key={kind} className="border-t border-line pt-2">
@@ -163,7 +165,7 @@ export function SubjectDirectory({
                           {subject.name}
                         </span>
                         <span className="ml-2 shrink-0 font-mono text-[12px] tabular-nums text-muted">
-                          {perSubjectCounts.get(subject.id) ?? 0}
+                          {counts.perSubject.get(subject.id) ?? 0}
                         </span>
                       </button>
                     )

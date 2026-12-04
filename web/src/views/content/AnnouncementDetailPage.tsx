@@ -1,16 +1,17 @@
 import { useParams } from 'react-router-dom'
 import { getAnnouncementDetail } from '@/api/content'
 import { ActionLink } from '@/components/common/ActionButton'
+import { ContentNotFound } from '@/components/common/ContentNotFound'
 import { PageState } from '@/components/common/PageState'
+import { useResource } from '@/hooks/useResource'
 import { formatDateTime } from '@/lib/format'
-import { useContentDetail } from './useContentDetail'
 
 export default function AnnouncementDetailPage() {
   const { announcementId = '' } = useParams<{ announcementId: string }>()
-  const { state, reload } = useContentDetail(
+  const { state, reload } = useResource(
     () => getAnnouncementDetail(announcementId),
-    'ANNOUNCEMENT_NOT_FOUND',
     [announcementId],
+    { notFoundCode: 'ANNOUNCEMENT_NOT_FOUND' },
   )
 
   if (state.status === 'loading') {
@@ -19,13 +20,12 @@ export default function AnnouncementDetailPage() {
 
   if (state.status === 'not-found') {
     return (
-      <div className="flex flex-col items-center gap-4 py-16 text-center">
-        <h1 className="text-[22px] font-semibold text-foreground">公告不存在</h1>
-        <p className="text-[13px] text-muted">这条公告可能已经下线，或链接有误。</p>
-        <ActionLink to="/announcements" intent="link">
-          返回公告列表
-        </ActionLink>
-      </div>
+      <ContentNotFound
+        title="公告不存在"
+        message="这条公告可能已经下线，或链接有误。"
+        backTo="/announcements"
+        backLabel="返回公告列表"
+      />
     )
   }
 

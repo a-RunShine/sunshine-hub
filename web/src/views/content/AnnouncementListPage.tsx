@@ -1,35 +1,23 @@
-import { Link, useSearchParams } from 'react-router-dom'
-import { getAnnouncements } from '@/api/content'
-import { ActionButton } from '@/components/common/ActionButton'
+import { Link } from 'react-router-dom'
+import { getAllAnnouncements } from '@/api/content'
 import { PageState } from '@/components/common/PageState'
+import { PaginationNav } from '@/components/common/PaginationNav'
 import { SectionHeader } from '@/components/common/SectionHeader'
+import { usePageParam } from '@/hooks/usePageParam'
 import { useResource } from '@/hooks/useResource'
 import { formatDateTime } from '@/lib/format'
+import { sortAnnouncements } from './announcementOrder'
 
 const PAGE_SIZE = 10
 
-function parsePage(value: string | null): number {
-  const parsed = Number(value)
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1
-}
-
 export default function AnnouncementListPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const page = parsePage(searchParams.get('page'))
-  const announcements = useResource(
-    () => getAnnouncements({ page, size: PAGE_SIZE }),
-    [page],
-  )
+  const { page, goToPage } = usePageParam()
+  const announcements = useResource((signal) => getAllAnnouncements(signal), [])
 
-  const pageData = announcements.state.status === 'ready' ? announcements.state.data : null
-  const totalPages = pageData ? Math.max(1, Math.ceil(pageData.total / pageData.size)) : 1
-
-  function goToPage(nextPage: number) {
-    const next = new URLSearchParams(searchParams)
-    if (nextPage <= 1) next.delete('page')
-    else next.set('page', String(nextPage))
-    setSearchParams(next)
-  }
+  const allItems = announcements.state.status === 'ready' ? announcements.state.data : []
+  const items = sortAnnouncements(allItems)
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const visibleItems = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   return (
     <div>
@@ -39,9 +27,9 @@ export default function AnnouncementListPage() {
         titleId="announcements-title"
         className="mb-6"
         right={
-          pageData ? (
+          items.length > 0 ? (
             <span className="text-[13px] font-medium tabular-nums text-[#c4cac6]">
-              共 {pageData.total} 条
+              共 {items.length} 条
             </span>
           ) : null
         }
@@ -55,12 +43,14 @@ export default function AnnouncementListPage() {
           onRetry={announcements.reload}
         />
       )}
-      {pageData && pageData.items.length === 0 && <PageState variant="empty" />}
+      {announcements.state.status === 'ready' && items.length === 0 && (
+        <PageState variant="empty" />
+      )}
 
-      {pageData && pageData.items.length > 0 && (
+      {visibleItems.length > 0 && (
         <>
           <ul aria-label="公告列表" className="border-t border-line">
-            {pageData.items.map((announcement) => (
+            {visibleItems.map((announcement) => (
               <li key={announcement.id} className="border-b border-line">
                 <Link
                   to={`/announcements/${announcement.id}`}
@@ -87,29 +77,13 @@ export default function AnnouncementListPage() {
             ))}
           </ul>
 
-          {pageData.total > pageData.size && (
-            <nav
-              aria-label="公告分页"
-              className="mt-8 flex items-center justify-center gap-4 border-t border-line pt-6"
-            >
-              <ActionButton
-                intent="secondary"
-                disabled={page <= 1}
-                onClick={() => goToPage(page - 1)}
-              >
-                上一页
-              </ActionButton>
-              <span className="font-mono text-[13px] tabular-nums text-muted">
-                第 {page} / {totalPages} 页
-              </span>
-              <ActionButton
-                intent="secondary"
-                disabled={page >= totalPages}
-                onClick={() => goToPage(page + 1)}
-              >
-                下一页
-              </ActionButton>
-            </nav>
+          {items.length > PAGE_SIZE && (
+            <PaginationNav
+              page={page}
+              totalPages={totalPages}
+              onPageChange={goToPage}
+              ariaLabel="公告分页"
+            />
           )}
         </>
       )}

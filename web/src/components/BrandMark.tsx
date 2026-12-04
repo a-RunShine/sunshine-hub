@@ -1,11 +1,8 @@
-import { cn } from '@/lib/utils'
-
 interface BrandMarkProps {
   readonly size?: number
-  readonly className?: string
 }
 
-export function BrandMark({ size = 16, className }: BrandMarkProps) {
+export function BrandMark({ size = 16 }: BrandMarkProps) {
   return (
     <img
       src="/brand/shine-icon-02.png"
@@ -13,7 +10,7 @@ export function BrandMark({ size = 16, className }: BrandMarkProps) {
       height={size}
       alt=""
       aria-hidden="true"
-      className={cn('block object-contain', className)}
+      className="block object-contain"
     />
   )
 }
