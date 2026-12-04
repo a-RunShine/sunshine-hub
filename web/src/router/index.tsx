@@ -3,15 +3,18 @@ import Placeholder from '@/views/Placeholder'
 import LoginPage from '@/views/auth/LoginPage'
 import RegisterPage from '@/views/auth/RegisterPage'
 import CampaignPage from '@/views/campaign/CampaignPage'
+import CatalogPage from '@/views/catalog/CatalogPage'
+import ProductsRedirect from '@/views/catalog/ProductsRedirect'
 import HomePage from '@/views/home/HomePage'
-import ProductsPage from '@/views/products/ProductsPage'
 import SettingsPage from '@/views/settings/SettingsPage'
 import { AppShell } from '@/components/layout/AppShell'
 import RequireAuth from './RequireAuth'
 
 export const router = createBrowserRouter([
   { path: '/', element: <AppShell layout="full-bleed"><HomePage /></AppShell> },
-  { path: '/products', element: <AppShell><ProductsPage /></AppShell> },
+  { path: '/virtual', element: <AppShell><CatalogPage kind="VIRTUAL" /></AppShell> },
+  { path: '/merch', element: <AppShell><CatalogPage kind="PHYSICAL" /></AppShell> },
+  { path: '/products', element: <AppShell><ProductsRedirect /></AppShell> },
   { path: '/products/:productId', element: <Placeholder title="商品详情" note="含规格选择" /> },
   { path: '/campaigns/:campaignId', element: <CampaignPage /> },
   {

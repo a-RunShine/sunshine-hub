@@ -8,6 +8,7 @@ function product(overrides: Partial<ProductSummary>): ProductSummary {
     name: '',
     kind: 'VIRTUAL',
     categoryId: 1,
+    subjectIds: [],
     coverUrl: '',
     minPrice: 0,
     limited: false,

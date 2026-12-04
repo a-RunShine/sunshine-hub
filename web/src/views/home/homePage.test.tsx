@@ -43,6 +43,7 @@ function ProbeLocation() {
 function renderHome() {
   return renderWithDataRouter([
     { path: '/', element: <HomePage /> },
+    { path: '/virtual', element: <ProbeLocation /> },
     { path: '/products', element: <ProbeLocation /> },
     { path: '/products/:productId', element: <ProbeLocation /> },
     { path: '/campaigns/:campaignId', element: <ProbeLocation /> },
@@ -89,7 +90,7 @@ describe('S1 首页渲染与数据映射', () => {
     expect(screen.getByText(/开售/)).toBeInTheDocument()
 
     expect(screen.getByRole('heading', { name: '精选军需' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /查看全部/ })).toHaveAttribute('href', '/products')
+    expect(screen.getByRole('link', { name: /查看全部/ })).toHaveAttribute('href', '/virtual')
     expect(productUrls.some((q) => q.includes('size=5'))).toBe(true)
 
     for (const name of [
@@ -141,13 +142,13 @@ describe('S2 手风琴切换与页面跳转', () => {
     expect(screen.getByTestId('probe').textContent).toBe('/products/1')
   })
 
-  it('点「查看全部 →」进入 /products', async () => {
+  it('点「查看全部 →」进入游戏道具分馆', async () => {
     renderHome()
     await screen.findByRole('heading', { name: '精选军需' })
 
     fireEvent.click(screen.getByRole('link', { name: /查看全部/ }))
     await screen.findByTestId('probe')
-    expect(screen.getByTestId('probe').textContent).toBe('/products')
+    expect(screen.getByTestId('probe').textContent).toBe('/virtual')
   })
 
   it('点首屏「查看场次 →」进入 /campaigns/1', async () => {

@@ -165,7 +165,7 @@ export default function HomePage() {
             title="精选军需"
             className="mb-7"
             right={
-              <ActionLink to="/products" intent="link" className="text-[14px]">
+              <ActionLink to="/virtual" intent="link" className="text-[14px]">
                 <span>查看全部</span>
                 <span aria-hidden="true">→</span>
               </ActionLink>
