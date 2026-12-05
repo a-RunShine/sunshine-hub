@@ -12,6 +12,7 @@ import EventDetailPage from '@/views/content/EventDetailPage'
 import EventListPage from '@/views/content/EventListPage'
 import HomePage from '@/views/home/HomePage'
 import ItemLibraryPage from '@/views/items/ItemLibraryPage'
+import OrderDetailPage from '@/views/orders/OrderDetailPage'
 import OrderListPage from '@/views/orders/OrderListPage'
 import SettingsPage from '@/views/settings/SettingsPage'
 import FulfillmentListPage from '@/views/trade/FulfillmentListPage'
@@ -40,7 +41,9 @@ export const router = createBrowserRouter([
     path: '/orders/:orderNo',
     element: (
       <RequireAuth>
-        <Placeholder title="订单详情" note="含剩余支付秒数" />
+        <AppShell>
+          <OrderDetailPage />
+        </AppShell>
       </RequireAuth>
     ),
   },

@@ -669,13 +669,6 @@ const initialEvents: EventSeed[] = [
   },
 ]
 
-const happyClaim: ClaimResult = {
-  orderNo: 'SO' + Date.now(),
-  collectibleNumber: '0427',
-  payDeadline: new Date(Date.now() + 900_000).toISOString(),
-  serverTime: now(),
-}
-
 const happyOrder: Order = {
   orderNo: 'SO' + Date.now(),
   status: 'PENDING_PAYMENT',
@@ -1474,7 +1467,29 @@ export function createHandlers(
         )
       }
 
-      return HttpResponse.json(happyClaim, { status: 201 })
+      const claim: ClaimResult = {
+        orderNo: nextOrderNo(),
+        collectibleNumber: '0427',
+        payDeadline: new Date(Date.now() + 900_000).toISOString(),
+        serverTime: now(),
+      }
+      const active = getActiveAccount()
+      if (active) {
+        orders.set(claim.orderNo, {
+          ...happyOrder,
+          orderNo: claim.orderNo,
+          owner: active.username,
+          payDeadline: claim.payDeadline,
+          secondsLeft: 900,
+          serverTime: claim.serverTime,
+          createdAt: now(),
+          items: happyOrder.items.map((item) => ({
+            ...item,
+            collectibleNumber: claim.collectibleNumber,
+          })),
+        })
+      }
+      return HttpResponse.json(claim, { status: 201 })
     }),
 
     http.post('/api/campaigns/:campaignId/reserve', ({ params }) => {
@@ -1496,6 +1511,18 @@ export function createHandlers(
         .filter((order) => order.owner === active.username)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       return HttpResponse.json({ items })
+    }),
+
+    http.get('/api/orders/:orderNo', ({ params }) => {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
+      const order = orders.get(String(params.orderNo))
+      if (!order || order.owner !== active.username) {
+        return jsonError(404, 'ORDER_NOT_FOUND', '订单不存在')
+      }
+      return HttpResponse.json(order)
     }),
 
     http.post('/api/orders', ({ request }) => {
@@ -1524,15 +1551,45 @@ export function createHandlers(
       return HttpResponse.json(created, { status: 201 })
     }),
 
-    http.post('/api/orders/:orderNo/pay', ({ params }) => {
+    http.post('/api/orders/:orderNo/cancel', ({ params }) => {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
       const order = orders.get(String(params.orderNo))
-      if (!order) {
+      if (!order || order.owner !== active.username) {
         return jsonError(404, 'ORDER_NOT_FOUND', '订单不存在')
+      }
+      if (order.status !== 'PENDING_PAYMENT') {
+        return jsonError(409, 'ORDER_NOT_CANCELLABLE', '订单已支付或已关闭')
+      }
+      order.status = 'CLOSED'
+      order.closeReason = 'CANCELLED'
+      order.secondsLeft = null
+      order.payDeadline = null
+      order.serverTime = now()
+      return HttpResponse.json(order)
+    }),
+
+    http.post('/api/orders/:orderNo/pay', ({ params }) => {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
+      const order = orders.get(String(params.orderNo))
+      if (!order || order.owner !== active.username) {
+        return jsonError(404, 'ORDER_NOT_FOUND', '订单不存在')
+      }
+      if (order.status === 'CLOSED') {
+        return jsonError(409, 'ORDER_NOT_PAYABLE', '订单已关闭，无法支付')
       }
       const firstPayment = order.status !== 'PAID'
       order.status = 'PAID'
-      const active = getActiveAccount()
-      if (firstPayment && active) {
+      order.secondsLeft = null
+      order.payDeadline = null
+      order.closeReason = null
+      order.serverTime = now()
+      if (firstPayment) {
         const library = ownedItemsByAccount.get(active.username) ?? []
         for (const item of order.items) {
           if (item.kind !== 'VIRTUAL') continue
@@ -1550,7 +1607,7 @@ export function createHandlers(
       return HttpResponse.json(
         {
           tradeNo: `T${order.orderNo}`,
-          amount: 19900,
+          amount: order.amount,
           payUrl: `/payment/pay?tradeNo=T${order.orderNo}`,
         },
         { status: 200 },
