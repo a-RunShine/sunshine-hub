@@ -5,6 +5,7 @@ import LoginPage from '@/views/auth/LoginPage'
 import RegisterPage from '@/views/auth/RegisterPage'
 import CampaignPage from '@/views/campaign/CampaignPage'
 import CatalogPage from '@/views/catalog/CatalogPage'
+import ProductDetailPage from '@/views/catalog/ProductDetailPage'
 import ProductsRedirect from '@/views/catalog/ProductsRedirect'
 import AnnouncementDetailPage from '@/views/content/AnnouncementDetailPage'
 import AnnouncementListPage from '@/views/content/AnnouncementListPage'
@@ -25,7 +26,14 @@ export const router = createBrowserRouter([
   { path: '/virtual', element: <AppShell><CatalogPage kind="VIRTUAL" /></AppShell> },
   { path: '/merch', element: <AppShell><CatalogPage kind="PHYSICAL" /></AppShell> },
   { path: '/products', element: <AppShell><ProductsRedirect /></AppShell> },
-  { path: '/products/:productId', element: <Placeholder title="商品详情" note="含规格选择" /> },
+  {
+    path: '/products/:productId',
+    element: (
+      <AppShell>
+        <ProductDetailPage />
+      </AppShell>
+    ),
+  },
   { path: '/campaigns/:campaignId', element: <CampaignPage /> },
   {
     path: '/orders',
