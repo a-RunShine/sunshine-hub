@@ -400,6 +400,25 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
   /orders:
+    get:
+      tags: [trade]
+      summary: 当前账号的订单列表
+      description: 返回当前登录账号的全部订单，按创建时间倒序。不分页。
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       tags: [trade]
       summary: 直接下单
