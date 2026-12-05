@@ -10,6 +10,7 @@ import AnnouncementListPage from '@/views/content/AnnouncementListPage'
 import EventDetailPage from '@/views/content/EventDetailPage'
 import EventListPage from '@/views/content/EventListPage'
 import HomePage from '@/views/home/HomePage'
+import ItemLibraryPage from '@/views/items/ItemLibraryPage'
 import OrderListPage from '@/views/orders/OrderListPage'
 import SettingsPage from '@/views/settings/SettingsPage'
 import { AppShell } from '@/components/layout/AppShell'
@@ -44,7 +45,9 @@ export const router = createBrowserRouter([
     path: '/items',
     element: (
       <RequireAuth>
-        <Placeholder title="我的道具库" note="虚拟道具与限量藏品" />
+        <AppShell>
+          <ItemLibraryPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
