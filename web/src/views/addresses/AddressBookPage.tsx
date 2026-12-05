@@ -14,6 +14,7 @@ import { ActionButton } from '@/components/common/ActionButton'
 import { PageState } from '@/components/common/PageState'
 import { SectionHeader } from '@/components/common/SectionHeader'
 import { useResource } from '@/hooks/useResource'
+import { formatAddress } from '@/lib/address'
 import { AddressForm } from './AddressForm'
 
 type FormState = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; address: Address }
@@ -199,10 +200,7 @@ export default function AddressBookPage() {
                   )}
                 </div>
                 <p className="mt-1 text-[13px] leading-5 text-[#c4cac6]">
-                  {address.province}
-                  {address.city}
-                  {address.district}
-                  {address.detail}
+                  {formatAddress(address)}
                 </p>
               </div>
 

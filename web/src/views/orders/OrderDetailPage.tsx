@@ -9,21 +9,8 @@ import { SectionHeader } from '@/components/common/SectionHeader'
 import { formatPrice } from '@/components/Price'
 import { useResource } from '@/hooks/useResource'
 import { formatDateTime, pad2 } from '@/lib/format'
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus'
 import { cn } from '@/lib/utils'
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: '待支付',
-  PAID: '已支付',
-  CLOSED: '已关闭',
-  REFUNDED: '已退款',
-}
-
-const STATUS_TONE: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: 'text-accent',
-  PAID: 'text-foreground',
-  CLOSED: 'text-muted',
-  REFUNDED: 'text-[#c4cac6]',
-}
 
 interface CountdownAnchor {
   readonly deadlineMs: number
@@ -182,8 +169,8 @@ export default function OrderDetailPage() {
         title="订单详情"
         titleId="order-detail-title"
         right={
-          <span className={cn('text-[13px] font-medium', STATUS_TONE[data.status])}>
-            {STATUS_LABEL[data.status]}
+          <span className={cn('text-[13px] font-medium', ORDER_STATUS_TONE[data.status])}>
+            {ORDER_STATUS_LABEL[data.status]}
           </span>
         }
       />

@@ -1,25 +1,12 @@
 import { Link } from 'react-router-dom'
-import { getOrders, type Order, type OrderStatus } from '@/api/orders'
+import { getOrders, type Order } from '@/api/orders'
 import { PageState } from '@/components/common/PageState'
 import { SectionHeader } from '@/components/common/SectionHeader'
 import { formatPrice } from '@/components/Price'
 import { useResource } from '@/hooks/useResource'
 import { formatDateTime } from '@/lib/format'
+import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE } from '@/lib/orderStatus'
 import { cn } from '@/lib/utils'
-
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: '待支付',
-  PAID: '已支付',
-  CLOSED: '已关闭',
-  REFUNDED: '已退款',
-}
-
-const STATUS_TONE: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: 'text-accent',
-  PAID: 'text-foreground',
-  CLOSED: 'text-muted',
-  REFUNDED: 'text-[#c4cac6]',
-}
 
 function totalItemCount(order: Order): number {
   return order.items.reduce((sum, item) => sum + item.quantity, 0)
@@ -72,8 +59,8 @@ export default function OrderListPage() {
                   </span>
                 </span>
                 <span className="flex items-center gap-6">
-                  <span className={cn('text-[13px] font-medium', STATUS_TONE[order.status])}>
-                    {STATUS_LABEL[order.status]}
+                  <span className={cn('text-[13px] font-medium', ORDER_STATUS_TONE[order.status])}>
+                    {ORDER_STATUS_LABEL[order.status]}
                   </span>
                   <span className="text-[15px] font-semibold tabular-nums text-foreground">
                     {formatPrice(order.amount + order.freight)}

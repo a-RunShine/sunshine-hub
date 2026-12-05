@@ -11,6 +11,7 @@ import { PageState } from '@/components/common/PageState'
 import { SectionHeader } from '@/components/common/SectionHeader'
 import { ProductKindMark } from '@/components/product/ProductKindMark'
 import { useResource } from '@/hooks/useResource'
+import { formatAddress } from '@/lib/address'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -29,11 +30,8 @@ function parseStatus(value: string | null): FulfillmentStatus | undefined {
   return STATUS_OPTIONS.find((option) => option.value === value)?.value
 }
 
-function formatAddress(address: NonNullable<Fulfillment['address']>): string {
-  return [
-    `${address.receiver} ${address.phone}`,
-    `${address.province}${address.city}${address.district}${address.detail}`,
-  ].join(' · ')
+function formatMailingAddress(address: NonNullable<Fulfillment['address']>): string {
+  return [`${address.receiver} ${address.phone}`, formatAddress(address)].join(' · ')
 }
 
 const REFUND_ERROR_MESSAGE: Partial<Record<string, string>> = {
@@ -181,7 +179,7 @@ function FulfillmentItem({
           <dt className="text-[12px] text-muted">收货信息</dt>
           <dd className="mt-1 text-[#c4cac6]">
             {fulfillment.address
-              ? formatAddress(fulfillment.address)
+              ? formatMailingAddress(fulfillment.address)
               : fulfillment.kind === 'VIRTUAL'
                 ? '虚拟道具，无需配送'
                 : '收货信息缺失'}

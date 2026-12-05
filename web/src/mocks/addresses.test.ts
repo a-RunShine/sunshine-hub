@@ -70,6 +70,28 @@ describe('地址与履约单种子数据', () => {
     expect(list[0].isDefault).toBe(true)
   })
 
+  it('履约单种子里的商品与商品表一致，退款金额与履约商品金额一致', async () => {
+    const fulfillmentBody = await (await fetch(`${ORIGIN}/api/fulfillments`)).json()
+    const signed = fulfillmentBody.items.find((f: { id: number }) => f.id === 5)
+    const item = signed.items[0]
+
+    const productResponse = await fetch(`${ORIGIN}/api/products/${item.productId}`)
+    expect(productResponse.status).toBe(200)
+    const product = await productResponse.json()
+    expect(item.productName).toBe(product.name)
+    expect(item.kind).toBe(product.kind)
+
+    const sku = product.skus.find((candidate: { id: number }) => candidate.id === item.skuId)
+    expect(sku).toBeDefined()
+    expect(item.skuName).toBe(sku.name)
+    expect(item.unitPrice).toBe(sku.price)
+
+    const refund = await (
+      await fetch(`${ORIGIN}/api/refunds/RF-SEED-REJECTED`)
+    ).json()
+    expect(refund.amount).toBe(item.unitPrice * item.quantity)
+  })
+
   it('GET /fulfillments 覆盖各形态与状态的种子数据', async () => {
     const res = await fetch(`${ORIGIN}/api/fulfillments`)
     expect(res.status).toBe(200)
