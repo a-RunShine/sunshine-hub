@@ -59,6 +59,8 @@
 | `./scripts/check-glossary.sh`（`:99-100`，注释 `:97-98`） | **不拦（advisory）**，而且提取本身有 bug，见下方更正条 |
 
 > **2026-11-22 更新（Issue #81）**：上表行号及原测试命令均 **superseded**。当前 `contract` job 范围为 `ci.yml:95-128`：`redocly lint` 在 `:105-106`；`node scripts/check-doc-links.mjs` 在 `:110-111`；`./scripts/check-glossary.sh` 在 `:115-116`；`./scripts/test-check-glossary.sh` 在 `:122-123`；原 `node --test scripts/docs-sync*.test.mjs` 扩展为 **`node --test scripts/*.test.mjs`**（`:127-128`），统一回归测试 `docs-sync*.test.mjs`、`check-doc-links.test.mjs` 与 `check-ui-primitives.test.mjs`。
+>
+> **2026-12-04 更新（分支 `chore/retro-guardrails-20261204`，PR #103）**：上条 2026-11-22 的 `contract` 行号断言 **superseded**。当前 `contract` job 范围为 `ci.yml:95-136`：`checkout@v4` 增加 `fetch-depth: 0`（`:99-101`），否则取不到 `origin/main`；`redocly lint` 在 `:107-108`；`node scripts/check-doc-links.mjs` 在 `:112-113`；`./scripts/check-glossary.sh` 全仓扫描在 `:117-118`；新增「扫本次新增行的术语候选」在 `:120-124`（仅在 `pull_request` 触发，`:123` 先 `git rev-parse --verify origin/main` 断言基准存在，`:124` 再跑 `--changed=origin/main`）；`./scripts/test-check-glossary.sh` 在 `:130-131`；`node --test scripts/*.test.mjs` 在 `:135-136`。**基准缺失现在会让这一步骤红**，不再打印提示后静默 `exit 0`；但术语命中本身仍是 advisory，`check-glossary.sh` 仍恒 `exit 0`，本地直接运行时基准缺失也仍是提示后退出 0。
 
 ## 前端静态与原语护栏：blocking（2026-11-22，Issue #81）
 
