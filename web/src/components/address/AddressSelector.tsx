@@ -3,6 +3,7 @@ import { getAddresses } from '@/api/addresses'
 import { ActionButton } from '@/components/common/ActionButton'
 import { PageState } from '@/components/common/PageState'
 import { useResource } from '@/hooks/useResource'
+import { formatAddress } from '@/lib/address'
 import { cn } from '@/lib/utils'
 
 interface AddressSelectorProps {
@@ -79,10 +80,7 @@ export function AddressSelector({ value, onChange, onCreateNew }: AddressSelecto
                 )}
               </span>
               <span className="text-[13px] leading-5 text-[#c4cac6]">
-                {address.province}
-                {address.city}
-                {address.district}
-                {address.detail}
+                {formatAddress(address)}
               </span>
             </span>
           </label>

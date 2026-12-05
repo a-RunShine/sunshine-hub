@@ -111,6 +111,7 @@ describe('地址列表展示', () => {
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent('13800000001')
+    expect(rows[0]).toHaveTextContent('四川省成都市武侯区天府三街 1 号')
     expect(rows[1]).toHaveTextContent('13800000002')
     expect(rows[2]).toHaveTextContent('13800000003')
     expect(within(rows[0]).getByText('默认')).toBeInTheDocument()

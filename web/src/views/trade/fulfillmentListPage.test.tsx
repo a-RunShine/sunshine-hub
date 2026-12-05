@@ -70,7 +70,7 @@ describe('履约单列表', () => {
     expect(within(shipped).getByText('SF1000000001')).toBeInTheDocument()
     expect(within(shipped).getByText(/林晚/)).toBeInTheDocument()
     expect(within(shipped).getByText(/13800000001/)).toBeInTheDocument()
-    expect(within(shipped).getByText(/天府三街 1 号/)).toBeInTheDocument()
+    expect(within(shipped).getByText(/四川省成都市武侯区天府三街 1 号/)).toBeInTheDocument()
     expect(fulfillmentRequests[0]).toBe('/api/fulfillments')
   })
 

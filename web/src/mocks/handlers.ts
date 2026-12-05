@@ -77,6 +77,10 @@ interface PersistedIdentityState {
 
 const IDENTITY_STORAGE_KEY = 'sunshine:msw:identity'
 
+const FREIGHT_FIRST_ITEM = 600
+const FREIGHT_ADDITIONAL_ITEM = 300
+const FREE_SHIPPING_THRESHOLD = 100000
+
 const now = () => new Date().toISOString()
 
 function isSeedAccount(value: unknown): value is SeedAccount {
@@ -442,13 +446,13 @@ const initialFulfillments: Fulfillment[] = [
     },
     items: [
       {
-        productId: 5,
-        productName: '铁驭 徽章套装',
-        skuId: 50,
-        skuName: '默认',
+        productId: 3,
+        productName: '赛季队服',
+        skuId: 31,
+        skuName: '黑色 L 码',
         kind: 'PHYSICAL',
         quantity: 1,
-        unitPrice: 4900,
+        unitPrice: 19900,
         collectibleNumber: null,
       },
     ],
@@ -535,7 +539,7 @@ const initialRefunds: Refund[] = [
     fulfillmentId: 5,
     type: 'USER_REQUEST',
     status: 'REJECTED',
-    amount: 4900,
+    amount: 19900,
     reason: '不想要了',
     rejectReason: '商品已签收且无质量问题，不符合退款条件',
     createdAt: '2026-12-08T08:00:00.000Z',
@@ -891,6 +895,12 @@ export function createHandlers(
     ]),
   )
   const refunds = new Map<string, Refund>(initialRefunds.map((refund) => [refund.refundNo, { ...refund }]))
+  const fulfillmentOwners = new Map<number, string>(
+    initialFulfillments.map((fulfillment) => [fulfillment.id, 'demo']),
+  )
+  const refundOwners = new Map<string, string>(
+    initialRefunds.map((refund) => [refund.refundNo, 'demo']),
+  )
   let nextRefundSeq = 0
   const nextRefundNo = () => `RF${Date.now()}${String(nextRefundSeq++).padStart(2, '0')}`
   const hasOpenRefund = (fulfillmentId: number) =>
@@ -928,6 +938,17 @@ export function createHandlers(
     limited: product.limited,
   })
 
+  const skusOf = (product: SeedProduct): Sku[] =>
+    product.skus ?? [
+      {
+        id: product.id * 10,
+        name: product.kind === 'VIRTUAL' ? '默认' : '黑色 L 码',
+        attrs: product.kind === 'VIRTUAL' ? {} : { 颜色: '黑', 尺码: 'L' },
+        price: product.minPrice,
+        stock: 100,
+      },
+    ]
+
   const toDetail = (product: SeedProduct): ProductDetail => ({
     ...toSummary(product),
     description: product.description,
@@ -943,16 +964,50 @@ export function createHandlers(
         : product.kind === 'VIRTUAL'
           ? 1
           : null,
-    skus: product.skus ?? [
-      {
-        id: product.id * 10,
-        name: product.kind === 'VIRTUAL' ? '默认' : '黑色 L 码',
-        attrs: product.kind === 'VIRTUAL' ? {} : { 颜色: '黑', 尺码: 'L' },
-        price: product.minPrice,
-        stock: 100,
-      },
-    ],
+    skus: skusOf(product),
   })
+
+  const resolveSku = (skuId: number): { product: SeedProduct; sku: Sku } | null => {
+    for (const product of catalogProducts.values()) {
+      const sku = skusOf(product).find((item) => item.id === skuId)
+      if (sku) return { product, sku }
+    }
+    return null
+  }
+
+  const toOrder = (order: SeedOrder): Order => ({
+    orderNo: order.orderNo,
+    status: order.status,
+    amount: order.amount,
+    freight: order.freight,
+    payDeadline: order.payDeadline ?? null,
+    secondsLeft: order.secondsLeft ?? null,
+    serverTime: order.serverTime,
+    closeReason: order.closeReason ?? null,
+    items: order.items.map((item) => ({
+      productId: item.productId,
+      productName: item.productName,
+      skuId: item.skuId,
+      skuName: item.skuName,
+      kind: item.kind,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      collectibleNumber: item.collectibleNumber ?? null,
+    })),
+    createdAt: order.createdAt,
+  })
+
+  const calculateFreight = (items: Order['items']): number => {
+    const physicalItems = items.filter((item) => item.kind === 'PHYSICAL')
+    if (physicalItems.length === 0) return 0
+    const physicalAmount = physicalItems.reduce(
+      (sum, item) => sum + item.unitPrice * item.quantity,
+      0,
+    )
+    if (physicalAmount >= FREE_SHIPPING_THRESHOLD) return 0
+    const physicalCount = physicalItems.reduce((sum, item) => sum + item.quantity, 0)
+    return FREIGHT_FIRST_ITEM + Math.max(0, physicalCount - 1) * FREIGHT_ADDITIONAL_ITEM
+  }
 
   const toAnnouncementSummary = (announcement: Announcement): AnnouncementSummary => ({
     id: announcement.id,
@@ -1316,9 +1371,15 @@ export function createHandlers(
     }),
 
     http.get('/api/fulfillments', ({ request }) => {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
       const url = new URL(request.url, 'http://localhost:3000')
       const status = url.searchParams.get('status')
-      let items = [...fulfillments.values()]
+      let items = [...fulfillments.values()].filter(
+        (fulfillment) => fulfillmentOwners.get(fulfillment.id) === active.username,
+      )
       if (status !== null) items = items.filter((f) => f.status === status)
       return HttpResponse.json({ items })
     }),
@@ -1344,9 +1405,13 @@ export function createHandlers(
           resolved.signFailure.message,
         )
       }
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
       const id = Number(params.fulfillmentId)
       const fulfillment = fulfillments.get(id)
-      if (!fulfillment) {
+      if (!fulfillment || fulfillmentOwners.get(id) !== active.username) {
         return jsonError(404, 'FULFILLMENT_NOT_FOUND', '履约单不存在，或不属于当前账号')
       }
       const signable = fulfillment.kind === 'PHYSICAL' &&
@@ -1372,6 +1437,10 @@ export function createHandlers(
           resolved.refundFailure.message,
         )
       }
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
       const body = (await request.json().catch(() => null)) as Partial<RefundCreateInput> | null
       if (body === null || typeof body.fulfillmentId !== 'number') {
         return jsonError(400, 'BAD_REQUEST', '参数不合法')
@@ -1381,7 +1450,7 @@ export function createHandlers(
         return jsonError(400, 'BAD_REQUEST', '参数不合法')
       }
       const fulfillment = fulfillments.get(body.fulfillmentId)
-      if (!fulfillment) {
+      if (!fulfillment || fulfillmentOwners.get(fulfillment.id) !== active.username) {
         return jsonError(404, 'FULFILLMENT_NOT_FOUND', '履约单不存在，或不属于当前账号')
       }
       if (fulfillment.kind !== 'PHYSICAL') {
@@ -1409,12 +1478,18 @@ export function createHandlers(
         refundedAt: null,
       }
       refunds.set(created.refundNo, created)
+      refundOwners.set(created.refundNo, active.username)
       return HttpResponse.json(created, { status: 201 })
     }),
 
     http.get('/api/refunds/:refundNo', ({ params }) => {
-      const refund = refunds.get(String(params.refundNo))
-      if (!refund) {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
+      const refundNo = String(params.refundNo)
+      const refund = refunds.get(refundNo)
+      if (!refund || refundOwners.get(refundNo) !== active.username) {
         return jsonError(404, 'REFUND_NOT_FOUND', '退款单不存在')
       }
       return HttpResponse.json(refund)
@@ -1542,6 +1617,7 @@ export function createHandlers(
       const items = [...orders.values()]
         .filter((order) => order.owner === active.username)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(toOrder)
       return HttpResponse.json({ items })
     }),
 
@@ -1554,10 +1630,10 @@ export function createHandlers(
       if (!order || order.owner !== active.username) {
         return jsonError(404, 'ORDER_NOT_FOUND', '订单不存在')
       }
-      return HttpResponse.json(order)
+      return HttpResponse.json(toOrder(order))
     }),
 
-    http.post('/api/orders', ({ request }) => {
+    http.post('/api/orders', async ({ request }) => {
       const resolved = resolveScenario(request, registry)
       if (resolved instanceof Response) return resolved
       if (resolved.orderFailure) {
@@ -1572,15 +1648,76 @@ export function createHandlers(
         return jsonError(401, 'UNAUTHORIZED', '请先登录')
       }
 
+      const body = (await request.json().catch(() => null)) as
+        | Partial<paths['/orders']['post']['requestBody']['content']['application/json']>
+        | null
+      const requestedItems = body?.items
+      if (!Array.isArray(requestedItems) || requestedItems.length === 0) {
+        return jsonError(400, 'BAD_REQUEST', '参数不合法')
+      }
+
+      const items: Order['items'] = []
+      const quantityBySku = new Map<number, number>()
+      for (const line of requestedItems) {
+        if (
+          typeof line !== 'object' ||
+          line === null ||
+          !Number.isInteger(line.skuId) ||
+          !Number.isInteger(line.quantity) ||
+          line.quantity < 1
+        ) {
+          return jsonError(400, 'BAD_REQUEST', '参数不合法')
+        }
+        const found = resolveSku(line.skuId)
+        if (!found) {
+          return jsonError(400, 'BAD_REQUEST', '参数不合法')
+        }
+        quantityBySku.set(line.skuId, (quantityBySku.get(line.skuId) ?? 0) + line.quantity)
+        items.push({
+          productId: found.product.id,
+          productName: found.product.name,
+          skuId: found.sku.id,
+          skuName: found.sku.name,
+          kind: found.product.kind,
+          quantity: line.quantity,
+          unitPrice: found.sku.price,
+          collectibleNumber: found.product.limited ? '0427' : null,
+        })
+      }
+
+      for (const [skuId, quantity] of quantityBySku) {
+        const available = resolveSku(skuId)?.sku.stock ?? 0
+        if (quantity > available) {
+          return jsonError(409, 'STOCK_INSUFFICIENT', '库存不足')
+        }
+      }
+
+      const hasPhysical = items.some((item) => item.kind === 'PHYSICAL')
+      const addressId = body?.addressId
+      if (hasPhysical && (addressId === undefined || addressId === null)) {
+        return jsonError(400, 'ADDRESS_REQUIRED', '包含实体商品时必须选择收货地址')
+      }
+      if (hasPhysical && (typeof addressId !== 'number' || !addresses.has(addressId))) {
+        return jsonError(400, 'BAD_REQUEST', '参数不合法')
+      }
+
+      const amount = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
       const created: SeedOrder = {
-        ...happyOrder,
         orderNo: nextOrderNo(),
         owner: active.username,
-        createdAt: now(),
+        status: 'PENDING_PAYMENT',
+        amount,
+        freight: calculateFreight(items),
+        payDeadline: new Date(Date.now() + 900_000).toISOString(),
+        secondsLeft: 900,
         serverTime: now(),
+        closeReason: null,
+        createdAt: now(),
+        addressId: hasPhysical ? (addressId as number) : undefined,
+        items,
       }
       orders.set(created.orderNo, created)
-      return HttpResponse.json(created, { status: 201 })
+      return HttpResponse.json(toOrder(created), { status: 201 })
     }),
 
     http.post('/api/orders/:orderNo/cancel', ({ params }) => {
@@ -1600,7 +1737,7 @@ export function createHandlers(
       order.secondsLeft = null
       order.payDeadline = null
       order.serverTime = now()
-      return HttpResponse.json(order)
+      return HttpResponse.json(toOrder(order))
     }),
 
     http.post('/api/orders/:orderNo/pay', ({ params }) => {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,9 +47,11 @@ describe('AddressSelector 地址选择器', () => {
   it('加载完成后按默认地址预选，其余地址可选', async () => {
     renderSelector()
 
-    expect(await screen.findByRole('radio', { name: /13800000001/ })).toBeChecked()
+    const defaultRadio = await screen.findByRole('radio', { name: /13800000001/ })
+    await waitFor(() => expect(defaultRadio).toBeChecked())
     expect(screen.getByRole('radio', { name: /13800000002/ })).not.toBeChecked()
-    expect(screen.getByTestId('selected')).toHaveTextContent('1')
+    expect(screen.getByText('四川省成都市武侯区天府三街 1 号')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('selected')).toHaveTextContent('1'))
   })
 
   it('选择另一条地址后受控值随之更新', async () => {
@@ -92,7 +94,8 @@ describe('AddressSelector 地址选择器', () => {
     failing = false
     fireEvent.click(screen.getByRole('button', { name: '重试' }))
 
-    expect(await screen.findByRole('radio', { name: /13800000001/ })).toBeChecked()
+    const recovered = await screen.findByRole('radio', { name: /13800000001/ })
+    await waitFor(() => expect(recovered).toBeChecked())
   })
 })
 
