@@ -18,6 +18,12 @@
 
 只往用户自己的仓库提 issue。这个仓库的 owner 是 `a-RunShine`，不是 `mattpocock/skills`。在 fork 里 `gh` 可能默认指向上游父仓库，所以每个会话第一次 `gh issue create` 之前，先用 `gh repo view --json nameWithOwner` 确认目标。
 
+## 拆票前的验收冲突检查
+
+同一批票如果会改同一组文件或同一个界面区域，派工前先把它们的验收条件并排读一遍。冲突要在开工前改票或补说明，不要等实现到一半再回来问 owner。
+
+**2026-12-05 实例**：#78 验收要求首页右栏显示品牌图标，#79 把同一块右栏改成了公告竖栏。两条验收互相矛盾，直到集成分支 review 前才被发现，最后由 owner 拍板按 #79 的布局接受。
+
 ## Pull requests 作为 triage 入口
 
 **PRs as a request surface: no.** 如果本仓库把外部 PR 当作功能请求，改成 `yes`，`/triage` 会读这个开关。
