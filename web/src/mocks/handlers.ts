@@ -13,6 +13,7 @@ import type { MockScenario } from './scenarios'
 
 type ProductSummary = components['schemas']['ProductSummary']
 type ProductDetail = components['schemas']['ProductDetail']
+type Sku = components['schemas']['Sku']
 type ProductInput = components['schemas']['ProductInput']
 type Category = components['schemas']['Category']
 type CategoryInput = components['schemas']['CategoryInput']
@@ -45,7 +46,12 @@ interface SeedOrder extends Order {
   addressId?: number
 }
 
-type SeedProduct = ProductSummary & { description: string }
+type SeedProduct = ProductSummary & {
+  description: string
+  skus?: Sku[]
+  totalLimit?: number | null
+  purchaseLimit?: number | null
+}
 
 export interface HandlerSeed {
   addresses?: Address[]
@@ -245,6 +251,22 @@ const products: SeedProduct[] = [
     minPrice: 19900,
     limited: false,
     description: 'Sunshine 职业联赛官方主客场队服，通用服饰，不绑定武器或角色主题。',
+    skus: [
+      {
+        id: 31,
+        name: '黑色 L 码',
+        attrs: { 颜色: '黑', 尺码: 'L' },
+        price: 19900,
+        stock: 5,
+      },
+      {
+        id: 32,
+        name: '白色 M 码',
+        attrs: { 颜色: '白', 尺码: 'M' },
+        price: 20900,
+        stock: 0,
+      },
+    ],
   },
   {
     id: 6,
@@ -815,9 +837,19 @@ export function createHandlers(
   const toDetail = (product: SeedProduct): ProductDetail => ({
     ...toSummary(product),
     description: product.description,
-    totalLimit: product.limited ? 5000 : null,
-    purchaseLimit: product.kind === 'VIRTUAL' ? 1 : null,
-    skus: [
+    totalLimit:
+      product.totalLimit !== undefined
+        ? product.totalLimit
+        : product.limited
+          ? 5000
+          : null,
+    purchaseLimit:
+      product.purchaseLimit !== undefined
+        ? product.purchaseLimit
+        : product.kind === 'VIRTUAL'
+          ? 1
+          : null,
+    skus: product.skus ?? [
       {
         id: product.id * 10,
         name: product.kind === 'VIRTUAL' ? '默认' : '黑色 L 码',
