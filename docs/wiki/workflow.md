@@ -25,6 +25,11 @@
 
 **2026-11-24 记**：`/grill-with-docs` 之类把设计树问空之后，agent 很容易直接开写代码，尤其当范围已经扩到契约、后端或跨多页面时。**这一步要停**：先向 owner 说明范围已经跨出单页，建议走 `/to-tickets` 按垂直切片拆票，等确认后再按 `/implement-spec` 推进。跳过切片一口气写完，返工成本落在最贵的地方——契约与多页面联动。
 
+## 视觉验收与拆票冲突（2026-12-05）
+
+- **截图不进仓库**：owner 拍板，视觉验收截图存在仓库外，在 Orca 聊天里内嵌给 owner 看；PR 正文只留本机路径与截图清单。规则见 [docs/agents/pull-requests.md](../agents/pull-requests.md) 的 `## Evidence`。
+- **同组文件先并排过验收**：拆票或派工前，如果几张票会改同一组文件/界面区域，先把验收条件放在一起读，冲突在开工前改票。实例与规则见 [docs/agents/issue-tracker.md](../agents/issue-tracker.md)。
+
 ## PR 开完即止
 
 现行纪律见根 `AGENTS.md` `### Pull requests`：**PR 开完即止，禁止擅自合并 / 关闭 / 删远端分支**，标签、评审结论与 CI 全绿都不构成授权。`main` 有分支保护，只能走 PR，直推报 GH013。历史起点是 commit `0cb3a41`。
