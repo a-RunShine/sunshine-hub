@@ -5,11 +5,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { createHandlers } from '@/mocks/handlers'
 import { renderWithDataRouter } from '@/test/dataRouter'
 import FulfillmentListPage from './FulfillmentListPage'
+import RefundDetailPage from './RefundDetailPage'
 
 const server = setupServer(...createHandlers())
 
 const ORIGIN = 'http://localhost:3000'
 const fulfillmentRequests: string[] = []
+const refundRequests: string[] = []
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' })
@@ -18,12 +20,16 @@ beforeAll(() => {
     if (url.pathname.startsWith('/api/fulfillments')) {
       fulfillmentRequests.push(`${url.pathname}${url.search}`)
     }
+    if (url.pathname === '/api/refunds' && request.method === 'POST') {
+      refundRequests.push(url.pathname)
+    }
   })
 })
 
 beforeEach(() => {
   server.resetHandlers(...createHandlers())
   fulfillmentRequests.length = 0
+  refundRequests.length = 0
 })
 
 afterEach(() => {
@@ -36,7 +42,10 @@ afterAll(() => {
 
 function renderFulfillments(initialEntry = '/fulfillments') {
   return renderWithDataRouter(
-    [{ path: '/fulfillments', element: <FulfillmentListPage /> }],
+    [
+      { path: '/fulfillments', element: <FulfillmentListPage /> },
+      { path: '/refunds/:refundNo', element: <RefundDetailPage /> },
+    ],
     { initialEntries: [initialEntry] },
   )
 }
@@ -54,7 +63,7 @@ describe('履约单列表', () => {
     const list = await screen.findByRole('list', { name: '履约单列表' })
     const shipped = await findItem('SO-SEED-1')
 
-    expect(within(list).getAllByRole('listitem')).toHaveLength(5)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
     expect(within(shipped).getByText('SO-SEED-1')).toBeInTheDocument()
     expect(within(shipped).getByText('实体周边')).toBeInTheDocument()
     expect(within(shipped).getByText('已发货')).toBeInTheDocument()
@@ -201,6 +210,128 @@ describe('履约单列表', () => {
     expect(within(refreshed).getByText(/天府三街 1 号/)).toBeInTheDocument()
     expect(within(refreshed).queryByText(/13900000009/)).not.toBeInTheDocument()
     expect(within(refreshed).queryByText(/新地址 99 号/)).not.toBeInTheDocument()
+  })
+
+  it('只有实体履约单出现退款申请入口', async () => {
+    renderFulfillments()
+    await screen.findByRole('list', { name: '履约单列表' })
+
+    for (const orderNo of ['SO-SEED-1', 'SO-SEED-3', 'SO-SEED-4', 'SO-SEED-5', 'SO-SEED-6']) {
+      const item = await findItem(orderNo)
+      expect(within(item).getByRole('button', { name: '申请退款' })).toBeInTheDocument()
+    }
+
+    const virtual = await findItem('SO-SEED-2')
+    expect(within(virtual).queryByRole('button', { name: '申请退款' })).not.toBeInTheDocument()
+  })
+
+  it('退款申请要求填写原因，原因最多 200 字', async () => {
+    renderFulfillments()
+    const item = await findItem('SO-SEED-6')
+
+    fireEvent.click(within(item).getByRole('button', { name: '申请退款' }))
+    const reason = screen.getByLabelText('退款原因')
+    expect(reason).toHaveAttribute('maxLength', '200')
+
+    fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
+    expect(await screen.findByText('请填写退款原因')).toBeInTheDocument()
+    expect(refundRequests).toHaveLength(0)
+  })
+
+  it('实体履约单填写原因提交成功后进入退款详情', async () => {
+    renderFulfillments()
+    const item = await findItem('SO-SEED-6')
+
+    fireEvent.click(within(item).getByRole('button', { name: '申请退款' }))
+    fireEvent.change(screen.getByLabelText('退款原因'), {
+      target: { value: '尺码不合适，想退货退款' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
+
+    expect(await screen.findByRole('heading', { name: '退款详情' })).toBeInTheDocument()
+    expect(await screen.findByText('待审核')).toBeInTheDocument()
+    expect(screen.getByText(/^RF\d/)).toBeInTheDocument()
+    expect(screen.getByText('¥199')).toBeInTheDocument()
+    expect(refundRequests).toHaveLength(1)
+    expect(fulfillmentRequests).toContain('/api/fulfillments')
+  })
+
+  it('提交中按钮禁用，重复点击只提交一次', async () => {
+    let release: (() => void) | undefined
+    server.use(
+      http.post('/api/refunds', async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return HttpResponse.json(
+          {
+            refundNo: 'RF-SEED-REQUESTED',
+            orderNo: 'SO-SEED-1',
+            fulfillmentId: 1,
+            type: 'USER_REQUEST',
+            status: 'REQUESTED',
+            amount: 59900,
+            reason: '尺码不合适',
+            rejectReason: null,
+            createdAt: '2026-12-01T08:00:00.000Z',
+            approvedAt: null,
+            receivedAt: null,
+            refundedAt: null,
+          },
+          { status: 201 },
+        )
+      }),
+    )
+    renderFulfillments()
+    const item = await findItem('SO-SEED-6')
+
+    fireEvent.click(within(item).getByRole('button', { name: '申请退款' }))
+    fireEvent.change(screen.getByLabelText('退款原因'), { target: { value: '尺码不合适' } })
+    fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
+
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    const submitting = screen.getByRole('button', { name: '提交中…' })
+    expect(submitting).toBeDisabled()
+    fireEvent.click(submitting)
+    expect(refundRequests).toHaveLength(1)
+
+    release?.()
+    expect(await screen.findByRole('heading', { name: '退款详情' })).toBeInTheDocument()
+  })
+
+  it('已有进行中的退款申请时显示可理解提示', async () => {
+    renderFulfillments()
+    const item = await findItem('SO-SEED-1')
+
+    fireEvent.click(within(item).getByRole('button', { name: '申请退款' }))
+    fireEvent.change(screen.getByLabelText('退款原因'), { target: { value: '手办底座有划痕' } })
+    fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
+
+    expect(
+      await screen.findByText('这个履约单已有进行中的退款申请，请勿重复提交'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '退款详情' })).not.toBeInTheDocument()
+    expect(refundRequests).toHaveLength(1)
+  })
+
+  it('履约单不可退时显示可理解提示', async () => {
+    server.use(
+      http.post('/api/refunds', () =>
+        HttpResponse.json(
+          { code: 'REFUND_NOT_ALLOWED', message: '这个履约单不能退款' },
+          { status: 409 },
+        ),
+      ),
+    )
+    renderFulfillments()
+    const item = await findItem('SO-SEED-6')
+
+    fireEvent.click(within(item).getByRole('button', { name: '申请退款' }))
+    fireEvent.change(screen.getByLabelText('退款原因'), { target: { value: '不想要了' } })
+    fireEvent.click(screen.getByRole('button', { name: '提交申请' }))
+
+    expect(await screen.findByText('这个履约单当前不支持退款')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '退款详情' })).not.toBeInTheDocument()
   })
 
   it('加载失败显示错误态，重试后恢复列表', async () => {

@@ -30,6 +30,8 @@ type ClaimResult = components['schemas']['ClaimResult']
 type Address = components['schemas']['Address']
 type AddressInput = components['schemas']['AddressInput']
 type Fulfillment = components['schemas']['Fulfillment']
+type Refund = components['schemas']['Refund']
+type RefundCreateInput = paths['/refunds']['post']['requestBody']['content']['application/json']
 type OwnedItem = components['schemas']['OwnedItem']
 type AnnouncementSummary = components['schemas']['AnnouncementSummary']
 type Announcement = components['schemas']['Announcement']
@@ -429,6 +431,96 @@ const initialFulfillments: Fulfillment[] = [
       },
     ],
   },
+  {
+    id: 6,
+    orderNo: 'SO-SEED-6',
+    kind: 'PHYSICAL',
+    status: 'COMPLETED',
+    trackingNo: 'SF1000000006',
+    shippedAt: new Date(Date.now() - 8 * 86_400_000).toISOString(),
+    signedAt: new Date(Date.now() - 6 * 86_400_000).toISOString(),
+    address: {
+      id: 2,
+      receiver: '林晚',
+      phone: '13800000002',
+      province: '四川省',
+      city: '成都市',
+      district: '锦江区',
+      detail: '春熙路 2 号',
+      isDefault: false,
+    },
+    items: [
+      {
+        productId: 3,
+        productName: '赛季队服',
+        skuId: 30,
+        skuName: '黑色 M 码',
+        kind: 'PHYSICAL',
+        quantity: 1,
+        unitPrice: 19900,
+        collectibleNumber: null,
+      },
+    ],
+  },
+]
+
+const initialRefunds: Refund[] = [
+  {
+    refundNo: 'RF-SEED-REQUESTED',
+    orderNo: 'SO-SEED-1',
+    fulfillmentId: 1,
+    type: 'USER_REQUEST',
+    status: 'REQUESTED',
+    amount: 59900,
+    reason: '手办底座有划痕',
+    rejectReason: null,
+    createdAt: '2026-12-01T08:00:00.000Z',
+    approvedAt: null,
+    receivedAt: null,
+    refundedAt: null,
+  },
+  {
+    refundNo: 'RF-SEED-APPROVED',
+    orderNo: 'SO-SEED-3',
+    fulfillmentId: 3,
+    type: 'USER_REQUEST',
+    status: 'APPROVED',
+    amount: 19900,
+    reason: '尺码不合适',
+    rejectReason: null,
+    createdAt: '2026-12-02T08:00:00.000Z',
+    approvedAt: '2026-12-03T08:00:00.000Z',
+    receivedAt: null,
+    refundedAt: null,
+  },
+  {
+    refundNo: 'RF-SEED-REFUNDED',
+    orderNo: 'SO-SEED-4',
+    fulfillmentId: 4,
+    type: 'USER_REQUEST',
+    status: 'REFUNDED',
+    amount: 19900,
+    reason: '尺码不合适',
+    rejectReason: null,
+    createdAt: '2026-12-04T08:00:00.000Z',
+    approvedAt: '2026-12-05T08:00:00.000Z',
+    receivedAt: '2026-12-06T08:00:00.000Z',
+    refundedAt: '2026-12-07T08:00:00.000Z',
+  },
+  {
+    refundNo: 'RF-SEED-REJECTED',
+    orderNo: 'SO-SEED-5',
+    fulfillmentId: 5,
+    type: 'USER_REQUEST',
+    status: 'REJECTED',
+    amount: 4900,
+    reason: '不想要了',
+    rejectReason: '商品已签收且无质量问题，不符合退款条件',
+    createdAt: '2026-12-08T08:00:00.000Z',
+    approvedAt: null,
+    receivedAt: null,
+    refundedAt: null,
+  },
 ]
 
 const initialOwnedItems: OwnedItem[] = [
@@ -783,6 +875,15 @@ export function createHandlers(
       },
     ]),
   )
+  const refunds = new Map<string, Refund>(initialRefunds.map((refund) => [refund.refundNo, { ...refund }]))
+  let nextRefundSeq = 0
+  const nextRefundNo = () => `RF${Date.now()}${String(nextRefundSeq++).padStart(2, '0')}`
+  const hasOpenRefund = (fulfillmentId: number) =>
+    [...refunds.values()].some(
+      (refund) =>
+        refund.fulfillmentId === fulfillmentId &&
+        (refund.status === 'REQUESTED' || refund.status === 'APPROVED'),
+    )
   const orders = new Map<string, SeedOrder>(seedOrders.map((order) => [order.orderNo, { ...order }]))
   let nextOrderSeq = 0
   const nextOrderNo = () => `SO${Date.now()}${String(nextOrderSeq++).padStart(2, '0')}`
@@ -1234,6 +1335,64 @@ export function createHandlers(
         fulfillments.set(id, fulfillment)
       }
       return HttpResponse.json(fulfillment, { status: 200 })
+    }),
+
+    http.post('/api/refunds', async ({ request }) => {
+      const resolved = resolveScenario(request, registry)
+      if (resolved instanceof Response) return resolved
+      if (resolved.refundFailure) {
+        return jsonError(
+          resolved.refundFailure.status,
+          resolved.refundFailure.code,
+          resolved.refundFailure.message,
+        )
+      }
+      const body = (await request.json().catch(() => null)) as Partial<RefundCreateInput> | null
+      if (body === null || typeof body.fulfillmentId !== 'number') {
+        return jsonError(400, 'BAD_REQUEST', '参数不合法')
+      }
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
+      if (reason === '' || reason.length > 200) {
+        return jsonError(400, 'BAD_REQUEST', '参数不合法')
+      }
+      const fulfillment = fulfillments.get(body.fulfillmentId)
+      if (!fulfillment) {
+        return jsonError(404, 'FULFILLMENT_NOT_FOUND', '履约单不存在，或不属于当前账号')
+      }
+      if (fulfillment.kind !== 'PHYSICAL') {
+        return jsonError(409, 'REFUND_NOT_ALLOWED', '虚拟道具不支持退款申请')
+      }
+      if (hasOpenRefund(fulfillment.id)) {
+        return jsonError(409, 'REFUND_ALREADY_OPEN', '这个履约单已有进行中的退款申请')
+      }
+      const amount = (fulfillment.items ?? []).reduce(
+        (sum, item) => sum + item.unitPrice * item.quantity,
+        0,
+      )
+      const created: Refund = {
+        refundNo: nextRefundNo(),
+        orderNo: fulfillment.orderNo,
+        fulfillmentId: fulfillment.id,
+        type: 'USER_REQUEST',
+        status: 'REQUESTED',
+        amount,
+        reason,
+        rejectReason: null,
+        createdAt: now(),
+        approvedAt: null,
+        receivedAt: null,
+        refundedAt: null,
+      }
+      refunds.set(created.refundNo, created)
+      return HttpResponse.json(created, { status: 201 })
+    }),
+
+    http.get('/api/refunds/:refundNo', ({ params }) => {
+      const refund = refunds.get(String(params.refundNo))
+      if (!refund) {
+        return jsonError(404, 'REFUND_NOT_FOUND', '退款单不存在')
+      }
+      return HttpResponse.json(refund)
     }),
 
     http.get('/api/announcements', ({ request }) => {
