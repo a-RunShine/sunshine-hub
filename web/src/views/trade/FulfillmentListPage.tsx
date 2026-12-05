@@ -1,9 +1,12 @@
-import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ApiError } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { Fulfillment, FulfillmentStatus } from '@/api/fulfillments'
 import { getFulfillments, signFulfillment } from '@/api/fulfillments'
+import { requestRefund } from '@/api/refunds'
 import { ActionButton } from '@/components/common/ActionButton'
+import { FormField, fieldInputClassName } from '@/components/common/FormField'
 import { PageState } from '@/components/common/PageState'
 import { SectionHeader } from '@/components/common/SectionHeader'
 import { ProductKindMark } from '@/components/product/ProductKindMark'
@@ -33,13 +36,103 @@ function formatAddress(address: NonNullable<Fulfillment['address']>): string {
   ].join(' · ')
 }
 
+const REFUND_ERROR_MESSAGE: Partial<Record<string, string>> = {
+  REFUND_NOT_ALLOWED: '这个履约单当前不支持退款',
+  REFUND_ALREADY_OPEN: '这个履约单已有进行中的退款申请，请勿重复提交',
+}
+
+function refundErrorMessage(error: unknown): string {
+  const fallback = errorMessage(error, '退款申请提交失败，请稍后重试')
+  return error instanceof ApiError ? REFUND_ERROR_MESSAGE[error.code] ?? fallback : fallback
+}
+
+interface RefundRequestFormProps {
+  readonly fulfillmentId: number
+  readonly onCancel: () => void
+}
+
+function RefundRequestForm({ fulfillmentId, onCancel }: RefundRequestFormProps) {
+  const navigate = useNavigate()
+  const [reason, setReason] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const fieldId = `refund-reason-${fulfillmentId}`
+
+  async function submit() {
+    if (reason.trim() === '') {
+      setError('请填写退款原因')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      const refund = await requestRefund({ fulfillmentId, reason: reason.trim() })
+      navigate(`/refunds/${encodeURIComponent(refund.refundNo)}`)
+    } catch (err) {
+      setError(refundErrorMessage(err))
+      setSubmitting(false)
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    void submit()
+  }
+
+  return (
+    <form
+      aria-label="退款申请表单"
+      onSubmit={handleSubmit}
+      className="mt-4 flex flex-col gap-3 border-t border-line/70 pt-4"
+    >
+      <FormField
+        id={fieldId}
+        label="退款原因"
+        error={error}
+        hint="最多 200 字，运费不在退款范围内"
+      >
+        {(inputProps) => (
+          <textarea
+            {...inputProps}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={200}
+            rows={3}
+            placeholder="说明退款原因，便于运营审核"
+            className={fieldInputClassName(error !== null)}
+          />
+        )}
+      </FormField>
+      <div className="flex flex-wrap items-center gap-2">
+        <ActionButton type="submit" disabled={submitting}>
+          {submitting ? '提交中…' : '提交申请'}
+        </ActionButton>
+        <ActionButton intent="secondary" onClick={onCancel} disabled={submitting}>
+          取消
+        </ActionButton>
+      </div>
+    </form>
+  )
+}
+
 interface FulfillmentItemProps {
   readonly fulfillment: Fulfillment
   readonly signing: boolean
   readonly onSign: () => void
+  readonly refundFormOpen: boolean
+  readonly onOpenRefund: () => void
+  readonly onCancelRefund: () => void
 }
 
-function FulfillmentItem({ fulfillment, signing, onSign }: FulfillmentItemProps) {
+function FulfillmentItem({
+  fulfillment,
+  signing,
+  onSign,
+  refundFormOpen,
+  onOpenRefund,
+  onCancelRefund,
+}: FulfillmentItemProps) {
   return (
     <li aria-label={`履约单 ${fulfillment.orderNo}`} className="border-b border-line py-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -57,11 +150,18 @@ function FulfillmentItem({ fulfillment, signing, onSign }: FulfillmentItemProps)
             )}
           </div>
         </div>
-        {fulfillment.kind === 'PHYSICAL' && fulfillment.status === 'SHIPPED' && (
-          <ActionButton intent="secondary" disabled={signing} onClick={onSign}>
-            {signing ? '签收中…' : '确认签收'}
-          </ActionButton>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {fulfillment.kind === 'PHYSICAL' && fulfillment.status === 'SHIPPED' && (
+            <ActionButton intent="secondary" disabled={signing} onClick={onSign}>
+              {signing ? '签收中…' : '确认签收'}
+            </ActionButton>
+          )}
+          {fulfillment.kind === 'PHYSICAL' && !refundFormOpen && (
+            <ActionButton intent="secondary" onClick={onOpenRefund}>
+              申请退款
+            </ActionButton>
+          )}
+        </div>
       </div>
 
       <dl className="mt-4 grid gap-3 border-t border-line/70 pt-3 text-[13px] sm:grid-cols-2">
@@ -98,6 +198,10 @@ function FulfillmentItem({ fulfillment, signing, onSign }: FulfillmentItemProps)
           ))}
         </div>
       )}
+
+      {refundFormOpen && (
+        <RefundRequestForm fulfillmentId={fulfillment.id} onCancel={onCancelRefund} />
+      )}
     </li>
   )
 }
@@ -112,6 +216,7 @@ export default function FulfillmentListPage() {
   const items = fulfillments.state.status === 'ready' ? fulfillments.state.data : []
   const [signingId, setSigningId] = useState<number | null>(null)
   const [signError, setSignError] = useState<string | null>(null)
+  const [refundFormId, setRefundFormId] = useState<number | null>(null)
 
   async function handleSign(fulfillmentId: number) {
     if (signingId !== null) return
@@ -214,6 +319,9 @@ export default function FulfillmentListPage() {
               fulfillment={fulfillment}
               signing={signingId === fulfillment.id}
               onSign={() => void handleSign(fulfillment.id)}
+              refundFormOpen={refundFormId === fulfillment.id}
+              onOpenRefund={() => setRefundFormId(fulfillment.id)}
+              onCancelRefund={() => setRefundFormId(null)}
             />
           ))}
         </ul>

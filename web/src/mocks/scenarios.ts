@@ -20,6 +20,7 @@ export interface MockScenario {
   readonly addressDeleteFailure?: MockFailure
   readonly addressDefaultFailure?: MockFailure
   readonly signFailure?: MockFailure
+  readonly refundFailure?: MockFailure
   readonly registerFailure?: MockFailure
   readonly loginFailure?: MockFailure
   readonly logoutFailure?: MockFailure
@@ -98,6 +99,18 @@ const badRequestFailure: MockFailure = {
   status: 400,
   code: 'BAD_REQUEST',
   message: '参数不合法',
+}
+
+const refundNotAllowedFailure: MockFailure = {
+  status: 409,
+  code: 'REFUND_NOT_ALLOWED',
+  message: '这个履约单不能退款',
+}
+
+const refundAlreadyOpenFailure: MockFailure = {
+  status: 409,
+  code: 'REFUND_ALREADY_OPEN',
+  message: '这个履约单已有进行中的退款申请',
 }
 
 function makeAllocation(total: number, available: number, sold = 0): FlashCampaignDetail['allocation'] {
@@ -381,6 +394,17 @@ export const scenarios: readonly MockScenario[] = [
     id: 'fulfillment-unauthorized',
     description: '未登录或会话已过期：签收回 401',
     signFailure: unauthorizedFailure,
+  },
+
+  {
+    id: 'refund-not-allowed',
+    description: '履约单不可退：申请回 409 REFUND_NOT_ALLOWED',
+    refundFailure: refundNotAllowedFailure,
+  },
+  {
+    id: 'refund-already-open',
+    description: '履约单已有未结的退款单：申请回 409 REFUND_ALREADY_OPEN',
+    refundFailure: refundAlreadyOpenFailure,
   },
 
   {

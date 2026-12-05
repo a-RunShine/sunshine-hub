@@ -70,7 +70,7 @@ describe('地址与履约单种子数据', () => {
     expect(list[0].isDefault).toBe(true)
   })
 
-  it('GET /fulfillments 覆盖实体已发货、虚拟已完成、实体待发货、实体已完成与实体已签收五种形态', async () => {
+  it('GET /fulfillments 覆盖各形态与状态的种子数据', async () => {
     const res = await fetch(`${ORIGIN}/api/fulfillments`)
     expect(res.status).toBe(200)
     const body = await res.json()
@@ -80,13 +80,14 @@ describe('地址与履约单种子数据', () => {
       status: string
       signedAt: string | null
     }>
-    expect(items.map((f) => f.id)).toEqual([1, 2, 3, 4, 5])
+    expect(items.map((f) => f.id)).toEqual([1, 2, 3, 4, 5, 6])
     expect(items.find((f) => f.id === 1)).toMatchObject({ kind: 'PHYSICAL', status: 'SHIPPED' })
     expect(items.find((f) => f.id === 2)).toMatchObject({ kind: 'VIRTUAL', status: 'COMPLETED' })
     expect(items.find((f) => f.id === 3)).toMatchObject({ kind: 'PHYSICAL', status: 'PENDING' })
     expect(items.find((f) => f.id === 4)).toMatchObject({ kind: 'PHYSICAL', status: 'COMPLETED' })
     expect(items.find((f) => f.id === 5)).toMatchObject({ kind: 'PHYSICAL', status: 'SIGNED' })
     expect(items.find((f) => f.id === 5)?.signedAt).not.toBeNull()
+    expect(items.find((f) => f.id === 6)).toMatchObject({ kind: 'PHYSICAL', status: 'COMPLETED' })
   })
 })
 
