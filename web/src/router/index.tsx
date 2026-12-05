@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom'
 import Placeholder from '@/views/Placeholder'
+import AddressBookPage from '@/views/addresses/AddressBookPage'
 import LoginPage from '@/views/auth/LoginPage'
 import RegisterPage from '@/views/auth/RegisterPage'
 import CampaignPage from '@/views/campaign/CampaignPage'
@@ -101,6 +102,16 @@ export const router = createBrowserRouter([
   },
   { path: '/login', element: <AppShell><LoginPage /></AppShell> },
   { path: '/register', element: <AppShell><RegisterPage /></AppShell> },
+  {
+    path: '/addresses',
+    element: (
+      <RequireAuth>
+        <AppShell>
+          <AddressBookPage />
+        </AppShell>
+      </RequireAuth>
+    ),
+  },
   {
     path: '/settings',
     element: (

@@ -20,6 +20,7 @@ const ACCOUNT_MENU_ITEMS = [
   { to: '/orders', label: '我的订单', meta: '结账记录' },
   { to: '/items', label: '我的库存', meta: '已持有道具' },
   { to: '/fulfillments', label: '我的履约单', meta: '发货与签收' },
+  { to: '/addresses', label: '收货地址', meta: '下单收货信息' },
   { to: '/settings', label: '账号设置', meta: '密码与实名状态' },
 ] as const
 
