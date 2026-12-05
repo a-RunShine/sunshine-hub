@@ -31,6 +31,8 @@ type ClaimResult = components['schemas']['ClaimResult']
 type Address = components['schemas']['Address']
 type AddressInput = components['schemas']['AddressInput']
 type Fulfillment = components['schemas']['Fulfillment']
+type OrderItem = components['schemas']['OrderItem']
+type OwnedItem = components['schemas']['OwnedItem']
 type AnnouncementSummary = components['schemas']['AnnouncementSummary']
 type Announcement = components['schemas']['Announcement']
 type EventSummary = components['schemas']['EventSummary']
@@ -43,7 +45,8 @@ interface SeedAddress extends Address {
 interface SeedOrder {
   orderNo: string
   status: OrderStatus
-  addressId: number
+  addressId?: number
+  items: OrderItem[]
 }
 
 type SeedProduct = ProductSummary & { description: string }
@@ -401,6 +404,33 @@ const initialFulfillments: Fulfillment[] = [
   },
 ]
 
+const initialOwnedItems: OwnedItem[] = [
+  {
+    productId: 4,
+    productName: '幽影长弓 磁轨狙击',
+    kind: 'VIRTUAL',
+    coverUrl: '/assets/weapon-sniper.png',
+    collectibleNumber: null,
+    acquiredAt: '2026-11-22T13:45:00.000Z',
+  },
+  {
+    productId: 1,
+    productName: '暗夜猎手 限定皮肤',
+    kind: 'VIRTUAL',
+    coverUrl: '/assets/rifle-trim.png',
+    collectibleNumber: null,
+    acquiredAt: '2026-11-20T04:30:00.000Z',
+  },
+  {
+    productId: 2,
+    productName: '破晓之环 典藏手办',
+    kind: 'PHYSICAL',
+    coverUrl: '/assets/product-figurine.png',
+    collectibleNumber: '0427',
+    acquiredAt: '2026-11-18T01:05:00.000Z',
+  },
+]
+
 const initialAnnouncements: Announcement[] = [
   {
     id: 1,
@@ -600,7 +630,39 @@ export function createHandlers(
     initialFulfillments.map((f) => [f.id, f]),
   )
   const orders = new Map<string, SeedOrder>([
-    ['SO-UNPAID-1', { orderNo: 'SO-UNPAID-1', status: 'PENDING_PAYMENT', addressId: 3 }],
+    [
+      'SO-UNPAID-1',
+      {
+        orderNo: 'SO-UNPAID-1',
+        status: 'PENDING_PAYMENT',
+        addressId: 3,
+        items: [
+          {
+            productId: 5,
+            productName: '疾风行动 战术冲锋枪',
+            skuId: 50,
+            skuName: '默认',
+            kind: 'VIRTUAL',
+            quantity: 1,
+            unitPrice: 8800,
+            collectibleNumber: null,
+          },
+          {
+            productId: 3,
+            productName: '赛季队服',
+            skuId: 30,
+            skuName: '黑色 M 码',
+            kind: 'PHYSICAL',
+            quantity: 1,
+            unitPrice: 19900,
+            collectibleNumber: null,
+          },
+        ],
+      },
+    ],
+  ])
+  const ownedItemsByAccount = new Map<string, OwnedItem[]>([
+    ['demo', initialOwnedItems.map((item) => ({ ...item }))],
   ])
 
   const toAddress = (address: SeedAddress): Address => ({
@@ -1010,6 +1072,17 @@ export function createHandlers(
       return HttpResponse.json({ items })
     }),
 
+    http.get('/api/me/items', () => {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
+      const items = [...(ownedItemsByAccount.get(active.username) ?? [])].sort(
+        (a, b) => Date.parse(b.acquiredAt) - Date.parse(a.acquiredAt),
+      )
+      return HttpResponse.json({ items }, { status: 200 })
+    }),
+
     http.post('/api/fulfillments/:fulfillmentId/sign', ({ request, params }) => {
       const resolved = resolveScenario(request, registry)
       if (resolved instanceof Response) return resolved
@@ -1141,6 +1214,11 @@ export function createHandlers(
         )
       }
 
+      orders.set(happyOrder.orderNo, {
+        orderNo: happyOrder.orderNo,
+        status: 'PENDING_PAYMENT',
+        items: happyOrder.items,
+      })
       return HttpResponse.json(happyOrder, { status: 201 })
     }),
 
@@ -1149,7 +1227,24 @@ export function createHandlers(
       if (!order) {
         return jsonError(404, 'ORDER_NOT_FOUND', '订单不存在')
       }
+      const firstPayment = order.status !== 'PAID'
       order.status = 'PAID'
+      const active = getActiveAccount()
+      if (firstPayment && active) {
+        const library = ownedItemsByAccount.get(active.username) ?? []
+        for (const item of order.items) {
+          if (item.kind !== 'VIRTUAL') continue
+          library.push({
+            productId: item.productId,
+            productName: item.productName,
+            kind: item.kind,
+            coverUrl: catalogProducts.get(item.productId)?.coverUrl,
+            collectibleNumber: item.collectibleNumber ?? null,
+            acquiredAt: now(),
+          })
+        }
+        ownedItemsByAccount.set(active.username, library)
+      }
       return HttpResponse.json(
         {
           tradeNo: `T${order.orderNo}`,
