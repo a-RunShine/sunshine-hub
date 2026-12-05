@@ -10,6 +10,7 @@ import AnnouncementListPage from '@/views/content/AnnouncementListPage'
 import EventDetailPage from '@/views/content/EventDetailPage'
 import EventListPage from '@/views/content/EventListPage'
 import HomePage from '@/views/home/HomePage'
+import OrderListPage from '@/views/orders/OrderListPage'
 import SettingsPage from '@/views/settings/SettingsPage'
 import FulfillmentListPage from '@/views/trade/FulfillmentListPage'
 import { AppShell } from '@/components/layout/AppShell'
@@ -26,7 +27,9 @@ export const router = createBrowserRouter([
     path: '/orders',
     element: (
       <RequireAuth>
-        <Placeholder title="我的订单" />
+        <AppShell>
+          <OrderListPage />
+        </AppShell>
       </RequireAuth>
     ),
   },

@@ -26,7 +26,6 @@ type ChangePasswordInput = paths['/me/password']['put']['requestBody']['content'
 type FlashCampaignDetail = components['schemas']['FlashCampaignDetail']
 type SimpleCampaignDetail = components['schemas']['SimpleCampaignDetail']
 type Order = components['schemas']['Order']
-type OrderStatus = components['schemas']['OrderStatus']
 type ClaimResult = components['schemas']['ClaimResult']
 type Address = components['schemas']['Address']
 type AddressInput = components['schemas']['AddressInput']
@@ -40,10 +39,9 @@ interface SeedAddress extends Address {
   createdAt: number
 }
 
-interface SeedOrder {
-  orderNo: string
-  status: OrderStatus
-  addressId: number
+interface SeedOrder extends Order {
+  owner: string
+  addressId?: number
 }
 
 type SeedProduct = ProductSummary & { description: string }
@@ -582,6 +580,116 @@ const happyOrder: Order = {
   ],
 }
 
+const seedOrders: SeedOrder[] = [
+  {
+    orderNo: 'SO-UNPAID-1',
+    owner: 'demo',
+    status: 'PENDING_PAYMENT',
+    amount: 19900,
+    freight: 0,
+    payDeadline: new Date(Date.now() + 900_000).toISOString(),
+    secondsLeft: 900,
+    serverTime: now(),
+    closeReason: null,
+    createdAt: '2026-12-04T08:00:00.000Z',
+    addressId: 3,
+    items: [
+      {
+        productId: 3,
+        productName: '赛季队服',
+        skuId: 30,
+        skuName: '黑色 M 码',
+        kind: 'PHYSICAL',
+        quantity: 1,
+        unitPrice: 19900,
+        collectibleNumber: null,
+      },
+    ],
+  },
+  {
+    orderNo: 'SO-PAID-1',
+    owner: 'demo',
+    status: 'PAID',
+    amount: 12800,
+    freight: 0,
+    payDeadline: null,
+    secondsLeft: null,
+    serverTime: now(),
+    closeReason: null,
+    createdAt: '2026-12-03T08:00:00.000Z',
+    items: [
+      {
+        productId: 1,
+        productName: '暗夜猎手 限定皮肤',
+        skuId: 10,
+        skuName: '默认',
+        kind: 'VIRTUAL',
+        quantity: 1,
+        unitPrice: 12800,
+        collectibleNumber: '0427',
+      },
+    ],
+  },
+  {
+    orderNo: 'SO-CLOSED-1',
+    owner: 'demo',
+    status: 'CLOSED',
+    amount: 8800,
+    freight: 0,
+    payDeadline: null,
+    secondsLeft: null,
+    serverTime: now(),
+    closeReason: 'CANCELLED',
+    createdAt: '2026-12-02T08:00:00.000Z',
+    items: [
+      {
+        productId: 5,
+        productName: '疾风行动 战术冲锋枪',
+        skuId: 50,
+        skuName: '默认',
+        kind: 'VIRTUAL',
+        quantity: 1,
+        unitPrice: 8800,
+        collectibleNumber: null,
+      },
+    ],
+  },
+  {
+    orderNo: 'SO-REFUNDED-1',
+    owner: 'demo',
+    status: 'REFUNDED',
+    amount: 99700,
+    freight: 1200,
+    payDeadline: null,
+    secondsLeft: null,
+    serverTime: now(),
+    closeReason: null,
+    createdAt: '2026-12-01T08:00:00.000Z',
+    items: [
+      {
+        productId: 2,
+        productName: '破晓之环 典藏手办',
+        skuId: 20,
+        skuName: '黑色 L 码',
+        kind: 'PHYSICAL',
+        quantity: 1,
+        unitPrice: 59900,
+        collectibleNumber: '0427',
+      },
+      {
+        productId: 3,
+        productName: '赛季队服',
+        skuId: 30,
+        skuName: '黑色 M 码',
+        kind: 'PHYSICAL',
+        quantity: 2,
+        unitPrice: 19900,
+        collectibleNumber: null,
+      },
+    ],
+  },
+]
+
 function resolveScenario(
   request: Request,
   registry: readonly MockScenario[],
@@ -637,9 +745,9 @@ export function createHandlers(
       },
     ]),
   )
-  const orders = new Map<string, SeedOrder>([
-    ['SO-UNPAID-1', { orderNo: 'SO-UNPAID-1', status: 'PENDING_PAYMENT', addressId: 3 }],
-  ])
+  const orders = new Map<string, SeedOrder>(seedOrders.map((order) => [order.orderNo, { ...order }]))
+  let nextOrderSeq = 0
+  const nextOrderNo = () => `SO${Date.now()}${String(nextOrderSeq++).padStart(2, '0')}`
 
   const toAddress = (address: SeedAddress): Address => ({
     id: address.id,
@@ -1168,6 +1276,17 @@ export function createHandlers(
       return new HttpResponse(null, { status: 204 })
     }),
 
+    http.get('/api/orders', () => {
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
+      const items = [...orders.values()]
+        .filter((order) => order.owner === active.username)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      return HttpResponse.json({ items })
+    }),
+
     http.post('/api/orders', ({ request }) => {
       const resolved = resolveScenario(request, registry)
       if (resolved instanceof Response) return resolved
@@ -1178,8 +1297,20 @@ export function createHandlers(
           resolved.orderFailure.message,
         )
       }
+      const active = getActiveAccount()
+      if (!active) {
+        return jsonError(401, 'UNAUTHORIZED', '请先登录')
+      }
 
-      return HttpResponse.json(happyOrder, { status: 201 })
+      const created: SeedOrder = {
+        ...happyOrder,
+        orderNo: nextOrderNo(),
+        owner: active.username,
+        createdAt: now(),
+        serverTime: now(),
+      }
+      orders.set(created.orderNo, created)
+      return HttpResponse.json(created, { status: 201 })
     }),
 
     http.post('/api/orders/:orderNo/pay', ({ params }) => {
