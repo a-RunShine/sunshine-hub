@@ -19,7 +19,7 @@ export function PageState({ variant, message, onRetry }: PageStateProps) {
   if (variant === 'empty') {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-        <BrandMark size={28} className="text-accent" />
+        <BrandMark size={28} />
         <p className="text-[12px] text-muted">暂时没有内容，稍后再来看看</p>
       </div>
     )

@@ -70,7 +70,7 @@ describe('管理端分类增删改查', () => {
     const created = await fetch(`${ORIGIN}/api/admin/categories`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '周边挂件', sortOrder: 6 }),
+      body: JSON.stringify({ name: '周边挂件', kind: 'PHYSICAL', sortOrder: 6 }),
     })
     expect(created.status).toBe(201)
     const category = await created.json()
@@ -90,7 +90,7 @@ describe('管理端分类增删改查', () => {
     const res = await fetch(`${ORIGIN}/api/admin/categories/3`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '金属徽章', sortOrder: 0 }),
+      body: JSON.stringify({ name: '金属徽章', kind: 'PHYSICAL', sortOrder: 0 }),
     })
     expect(res.status).toBe(200)
     const body = await res.json()
@@ -101,11 +101,21 @@ describe('管理端分类增删改查', () => {
     expect(list[0].id).toBe(3)
   })
 
+  it('分类下仍有商品时不允许改变 kind：409 CATEGORY_IN_USE', async () => {
+    const res = await fetch(`${ORIGIN}/api/admin/categories/1`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: '武器皮肤', kind: 'PHYSICAL', sortOrder: 1 }),
+    })
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('CATEGORY_IN_USE')
+  })
+
   it('分类不存在：PUT/DELETE 回 404 CATEGORY_NOT_FOUND', async () => {
     const put = await fetch(`${ORIGIN}/api/admin/categories/999`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '不存在', sortOrder: 1 }),
+      body: JSON.stringify({ name: '不存在', kind: 'VIRTUAL', sortOrder: 1 }),
     })
     expect(put.status).toBe(404)
     expect((await put.json()).code).toBe('CATEGORY_NOT_FOUND')
@@ -121,7 +131,7 @@ describe('分类管理端场景覆盖', () => {
     const res = await fetch(`${ORIGIN}/api/admin/categories`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...scenarioHeaders('category-forbidden') },
-      body: JSON.stringify({ name: 'x', sortOrder: 9 }),
+      body: JSON.stringify({ name: 'x', kind: 'PHYSICAL', sortOrder: 9 }),
     })
     expect(res.status).toBe(403)
     expect((await res.json()).code).toBe('FORBIDDEN')

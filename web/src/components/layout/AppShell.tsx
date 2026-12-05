@@ -7,12 +7,13 @@ import { useAuth } from '@/stores/auth'
 import { logout } from '@/api/identity'
 import { buildLoginUrl } from '@/lib/redirect'
 import { buttonVariants } from '@/components/ui/button'
-import { BrandMark } from '@/components/BrandMark'
+import { BrandWordmark } from '@/components/BrandWordmark'
 import { cn } from '@/lib/utils'
 
 const NAV_ITEMS = [
   { to: '/', label: '首页', end: true },
-  { to: '/products', label: '全部商品', end: false },
+  { to: '/virtual', label: '游戏道具', end: true },
+  { to: '/merch', label: '实体周边', end: true },
 ] as const
 
 const ACCOUNT_MENU_ITEMS = [
@@ -118,15 +119,9 @@ export function AppShell({ children, layout = 'default' }: AppShellProps) {
         )}
       >
         <div className="mx-auto flex h-[64px] w-full max-w-[1360px] items-center justify-between gap-4 px-[clamp(20px,4vw,48px)]">
-          <div className="flex items-center gap-7 max-[860px]:gap-4">
-            <Link to="/" className="flex shrink-0 items-center gap-3 text-foreground">
-              <BrandMark size={20} className="text-accent" />
-              <div className="flex flex-col leading-[1.15]">
-                <span className="text-[13px] font-bold tracking-[.16em] text-foreground">SUNSHINE</span>
-                <span className="mt-0.5 text-[12px] tracking-[.04em] text-muted max-[480px]:hidden">
-                  FPS 军需站
-                </span>
-              </div>
+          <div className="flex shrink-0 items-center gap-7 max-[860px]:gap-4">
+            <Link to="/" className="flex shrink-0 items-center text-foreground">
+              <BrandWordmark variant="dark" alt="SUNSHINE FPS 军需站" />
             </Link>
 
             <nav aria-label="主导航" className="flex items-center gap-2">

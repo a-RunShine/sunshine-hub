@@ -306,6 +306,12 @@ export interface paths {
                     kind?: components["schemas"]["ProductKind"];
                     /** @description 按所属分类筛选；与 kind 同时出现时为 AND 组合。参数名与分类资源标识一致。 */
                     categoryId?: number;
+                    /** @description 全库检索。去掉首尾空白后为空视为未提供；对商品 name 与 description 做不区分大小写的子串匹配，不匹配 Category 或 Sku 名称。与其它筛选为 AND 组合。 */
+                    keyword?: string;
+                    /** @description 按游戏主体筛选，匹配 subjectIds 包含该 id 的商品；与其它筛选为 AND 组合。 */
+                    subjectId?: number;
+                    /** @description 按是否限量筛选；true 只看限量，false 只看非限量，缺省不筛选。 */
+                    limited?: boolean;
                     page?: components["parameters"]["Page"];
                     size?: components["parameters"]["Size"];
                 };
@@ -385,6 +391,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 游戏主体列表
+         * @description 游戏主体由运营维护，加主体不需要改契约。不分页，直接返回数组，按 sortOrder 升序。
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 按主体类别筛选；缺省返回全部类别。 */
+                    kind?: components["schemas"]["SubjectKind"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 按 sortOrder 升序 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Subject"][];
+                    };
+                };
+                429: components["responses"]["TooManyRequests"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -398,7 +447,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description 按商品形态筛选分类；缺省返回全部分类。 */
+                    kind?: components["schemas"]["ProductKind"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1674,9 +1726,91 @@ export interface paths {
                         "application/json": components["schemas"]["ProductDetail"];
                     };
                 };
+                /** @description product.kind 与 category.kind 不一致。code：CATEGORY_KIND_MISMATCH */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 403: components["responses"]["Forbidden"];
+                /** @description categoryId 或 subjectIds 引用的资源不存在。code：CATEGORY_NOT_FOUND、SUBJECT_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 更新商品
+         * @description 复用 ProductInput 整体替换；用于在删除未使用的分类或主体之前迁移既有商品。product.kind 必须与 category.kind 一致，subjectIds 去重后校验存在性。
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    productId: components["parameters"]["ProductId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProductInput"];
+                };
+            };
+            responses: {
+                /** @description 已更新 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductDetail"];
+                    };
+                };
+                /** @description product.kind 与 category.kind 不一致。code：CATEGORY_KIND_MISMATCH */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                /** @description 商品、分类或游戏主体不存在。code：PRODUCT_NOT_FOUND、CATEGORY_NOT_FOUND、SUBJECT_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1721,6 +1855,144 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 新增游戏主体 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubjectInput"];
+                };
+            };
+            responses: {
+                /** @description 已创建 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Subject"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/subjects/{subjectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 更新游戏主体
+         * @description 名称、类别与排序可改，id 不变；商品引用的是 id，改名不影响既有商品的关联。
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subjectId: components["parameters"]["SubjectId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubjectInput"];
+                };
+            };
+            responses: {
+                /** @description 已更新 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Subject"];
+                    };
+                };
+                403: components["responses"]["Forbidden"];
+                /** @description 游戏主体不存在。code：SUBJECT_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * 删除游戏主体
+         * @description 仍被商品引用时拒绝删除，先迁移商品再删除；不做逻辑删除，不做级联解绑。
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subjectId: components["parameters"]["SubjectId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已删除 */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                403: components["responses"]["Forbidden"];
+                /** @description 游戏主体不存在。code：SUBJECT_NOT_FOUND */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 游戏主体仍被商品引用，先迁移商品再删除。code：SUBJECT_IN_USE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1777,7 +2049,7 @@ export interface paths {
         get?: never;
         /**
          * 更新分类
-         * @description 名称与排序可改，id 不变；商品引用的是 id，改名不影响既有商品归属。
+         * @description 名称、商品形态与排序可改，id 不变；商品引用的是 id，改名不影响既有商品归属。已有商品引用该分类时不允许改变 kind。
          */
         put: {
             parameters: {
@@ -1806,6 +2078,15 @@ export interface paths {
                 403: components["responses"]["Forbidden"];
                 /** @description 分类不存在。code：CATEGORY_NOT_FOUND */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 分类下还有商品，不能改变 kind；先迁移商品再更新。code：CATEGORY_IN_USE */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2322,7 +2603,7 @@ export interface components {
          * @description 业务错误码，与 src/main/java/com/sunshinefps/shared/ErrorCode.java 一一对应。新增错误码必须两边同步
          * @enum {string}
          */
-        ErrorCode: "UNAUTHORIZED" | "FORBIDDEN" | "REAL_NAME_REQUIRED" | "REAL_NAME_ALREADY_SET" | "USERNAME_TAKEN" | "BAD_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "PRODUCT_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "CATEGORY_IN_USE" | "CAMPAIGN_NOT_FOUND" | "CAMPAIGN_NOT_STARTED" | "CAMPAIGN_ENDED" | "QUOTA_EXCEEDED" | "ALREADY_PURCHASED" | "PURCHASE_COOLDOWN" | "SOLD_OUT" | "UNIT_POOL_INCONSISTENT" | "RATE_LIMITED" | "ORDER_NOT_FOUND" | "ORDER_NOT_PAYABLE" | "ORDER_NOT_CANCELLABLE" | "STOCK_INSUFFICIENT" | "ADDRESS_REQUIRED" | "ADDRESS_NOT_FOUND" | "ADDRESS_LIMIT_EXCEEDED" | "ADDRESS_IN_USE" | "FULFILLMENT_NOT_FOUND" | "FULFILLMENT_NOT_SIGNABLE" | "REFUND_NOT_FOUND" | "REFUND_NOT_ALLOWED" | "REFUND_ALREADY_OPEN" | "ANNOUNCEMENT_NOT_FOUND" | "EVENT_NOT_FOUND" | "BAD_REQUEST" | "INTERNAL_ERROR";
+        ErrorCode: "UNAUTHORIZED" | "FORBIDDEN" | "REAL_NAME_REQUIRED" | "REAL_NAME_ALREADY_SET" | "USERNAME_TAKEN" | "BAD_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "PRODUCT_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "CATEGORY_IN_USE" | "CATEGORY_KIND_MISMATCH" | "SUBJECT_NOT_FOUND" | "SUBJECT_IN_USE" | "CAMPAIGN_NOT_FOUND" | "CAMPAIGN_NOT_STARTED" | "CAMPAIGN_ENDED" | "QUOTA_EXCEEDED" | "ALREADY_PURCHASED" | "PURCHASE_COOLDOWN" | "SOLD_OUT" | "UNIT_POOL_INCONSISTENT" | "RATE_LIMITED" | "ORDER_NOT_FOUND" | "ORDER_NOT_PAYABLE" | "ORDER_NOT_CANCELLABLE" | "STOCK_INSUFFICIENT" | "ADDRESS_REQUIRED" | "ADDRESS_NOT_FOUND" | "ADDRESS_LIMIT_EXCEEDED" | "ADDRESS_IN_USE" | "FULFILLMENT_NOT_FOUND" | "FULFILLMENT_NOT_SIGNABLE" | "REFUND_NOT_FOUND" | "REFUND_NOT_ALLOWED" | "REFUND_ALREADY_OPEN" | "ANNOUNCEMENT_NOT_FOUND" | "EVENT_NOT_FOUND" | "BAD_REQUEST" | "INTERNAL_ERROR";
         Error: {
             code: components["schemas"]["ErrorCode"];
             /** @description 可直接展示给用户的中文文案 */
@@ -2332,15 +2613,36 @@ export interface components {
         };
         /** @enum {string} */
         ProductKind: "VIRTUAL" | "PHYSICAL";
+        /**
+         * @description 游戏主体的闭集类别。
+         * @enum {string}
+         */
+        SubjectKind: "FIREARM" | "MELEE" | "CHARACTER";
+        Subject: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            kind: components["schemas"]["SubjectKind"];
+            /** @description 列表按该值升序 */
+            sortOrder: number;
+        };
+        SubjectInput: {
+            name: string;
+            kind: components["schemas"]["SubjectKind"];
+            sortOrder: number;
+        };
         Category: {
             /** Format: int64 */
             id: number;
             name: string;
+            /** @description 该分类只陈列对应形态的商品；商品与分类的 kind 必须一致。 */
+            kind: components["schemas"]["ProductKind"];
             /** @description 列表按该值升序 */
             sortOrder: number;
         };
         CategoryInput: {
             name: string;
+            kind: components["schemas"]["ProductKind"];
             sortOrder: number;
         };
         ProductSummary: {
@@ -2353,6 +2655,8 @@ export interface components {
              * @description 所属分类的 id
              */
             categoryId: number;
+            /** @description 关联的游戏主体 id，0..N 个，按 id 升序去重。 */
+            subjectIds: number[];
             coverUrl: string;
             /**
              * Format: int64
@@ -2378,6 +2682,8 @@ export interface components {
              * @description 所属分类的 id
              */
             categoryId: number;
+            /** @description 关联的游戏主体 id，0..N 个，按 id 升序去重。 */
+            subjectIds: number[];
             description: string;
             coverUrl: string;
             limited: boolean;
@@ -2395,6 +2701,11 @@ export interface components {
              * @description 所属分类的 id
              */
             categoryId: number;
+            /**
+             * @description 关联的游戏主体 id，可省略，默认空数组；服务端去重并校验存在性。
+             * @default []
+             */
+            subjectIds: number[];
             description: string;
             coverUrl: string;
             totalLimit?: number | null;
@@ -2786,6 +3097,7 @@ export interface components {
     parameters: {
         ProductId: number;
         CategoryId: number;
+        SubjectId: number;
         CampaignId: number;
         OrderNo: string;
         RefundId: number;

@@ -7,7 +7,7 @@
 - **优先复用既有基元**：
   - `src/components/common/`：`DiagonalSurface`、`ActionButton`、`ActionLink`、`PageState`、`SectionHeader`、`LimitedBadge`、`CoverSilhouette`
   - `src/components/product/`：`ProductCard`、`ProductCover`、`ProductKindMark`
-  - `src/components/` 根级共享组件：[BrandMark.tsx](src/components/BrandMark.tsx)、[Price.tsx](src/components/Price.tsx)
+  - `src/components/` 根级共享组件：[BrandMark.tsx](src/components/BrandMark.tsx)、[BrandWordmark.tsx](src/components/BrandWordmark.tsx)、[Price.tsx](src/components/Price.tsx)
 - **样式令牌**：使用 obsidian 语义令牌（`bg-ink-950`、`border-line`、`text-foreground`、`text-muted`、`text-accent`、`text-danger` 等）。完整禁用清单与 ESLint 边界由 [eslint.config.js](eslint.config.js) 与 `pnpm ui:check` 机器强制，本文件不复述。
 - **shadcn 原语**：`src/components/ui/` 保持官方源码不动，定制写在外部包装组件，见 [src/components/ui/README.md](src/components/ui/README.md)。
 
