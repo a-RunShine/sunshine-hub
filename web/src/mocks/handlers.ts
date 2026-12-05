@@ -399,6 +399,37 @@ const initialFulfillments: Fulfillment[] = [
       },
     ],
   },
+  {
+    id: 5,
+    orderNo: 'SO-SEED-5',
+    kind: 'PHYSICAL',
+    status: 'SIGNED',
+    trackingNo: 'SF1000000005',
+    shippedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+    signedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+    address: {
+      id: 2,
+      receiver: '林晚',
+      phone: '13800000002',
+      province: '四川省',
+      city: '成都市',
+      district: '锦江区',
+      detail: '春熙路 2 号',
+      isDefault: false,
+    },
+    items: [
+      {
+        productId: 5,
+        productName: '铁驭 徽章套装',
+        skuId: 50,
+        skuName: '默认',
+        kind: 'PHYSICAL',
+        quantity: 1,
+        unitPrice: 4900,
+        collectibleNumber: null,
+      },
+    ],
+  },
 ]
 
 const initialAnnouncements: Announcement[] = [
@@ -597,7 +628,14 @@ export function createHandlers(
   const addresses = new Map<number, SeedAddress>(seedAddresses.map((a) => [a.id, a]))
   let nextAddressId = addresses.size === 0 ? 1 : Math.max(...addresses.keys()) + 1
   const fulfillments = new Map<number, Fulfillment>(
-    initialFulfillments.map((f) => [f.id, f]),
+    initialFulfillments.map((f) => [
+      f.id,
+      {
+        ...f,
+        address: f.address ? { ...f.address } : undefined,
+        items: f.items ? f.items.map((item) => ({ ...item })) : undefined,
+      },
+    ]),
   )
   const orders = new Map<string, SeedOrder>([
     ['SO-UNPAID-1', { orderNo: 'SO-UNPAID-1', status: 'PENDING_PAYMENT', addressId: 3 }],

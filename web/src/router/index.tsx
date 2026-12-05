@@ -11,6 +11,7 @@ import EventDetailPage from '@/views/content/EventDetailPage'
 import EventListPage from '@/views/content/EventListPage'
 import HomePage from '@/views/home/HomePage'
 import SettingsPage from '@/views/settings/SettingsPage'
+import FulfillmentListPage from '@/views/trade/FulfillmentListPage'
 import { AppShell } from '@/components/layout/AppShell'
 import RequireAuth from './RequireAuth'
 
@@ -49,7 +50,9 @@ export const router = createBrowserRouter([
     path: '/fulfillments',
     element: (
       <RequireAuth>
-        <Placeholder title="履约单" note="发货状态与物流单号" />
+        <AppShell>
+          <FulfillmentListPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
