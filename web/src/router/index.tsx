@@ -15,6 +15,7 @@ import ItemLibraryPage from '@/views/items/ItemLibraryPage'
 import OrderListPage from '@/views/orders/OrderListPage'
 import SettingsPage from '@/views/settings/SettingsPage'
 import FulfillmentListPage from '@/views/trade/FulfillmentListPage'
+import RefundDetailPage from '@/views/trade/RefundDetailPage'
 import { AppShell } from '@/components/layout/AppShell'
 import RequireAuth from './RequireAuth'
 
@@ -67,7 +68,9 @@ export const router = createBrowserRouter([
     path: '/refunds/:refundNo',
     element: (
       <RequireAuth>
-        <Placeholder title="退款详情" />
+        <AppShell>
+          <RefundDetailPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
