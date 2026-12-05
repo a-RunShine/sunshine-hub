@@ -51,6 +51,7 @@ function renderShell(initialEntry = '/', layout?: 'default' | 'full-bleed') {
           { path: '/orders', element: <div>订单页</div> },
           { path: '/items', element: <div>库存页</div> },
           { path: '/fulfillments', element: <div>履约单页</div> },
+          { path: '/addresses', element: <div>收货地址页</div> },
           { path: '/settings', element: <div>账号设置页</div> },
           { path: '/login', element: <div>登录页</div> },
         ],
@@ -101,7 +102,7 @@ describe('主导航与激活态', () => {
 })
 
 describe('个人账户头像菜单开关与入口', () => {
-  it('支持点击切换、外部 mousedown、Escape 键与路由切换关闭，并包含订单 / 库存 / 履约单入口', () => {
+  it('支持点击切换、外部 mousedown、Escape 键与路由切换关闭，并包含订单 / 库存 / 履约单 / 收货地址入口', () => {
     renderShell('/')
 
     const toggle = screen.getByRole('button', { name: '个人账户菜单' })
@@ -114,6 +115,7 @@ describe('个人账户头像菜单开关与入口', () => {
     expect(screen.getByRole('menuitem', { name: /我的订单/ })).toHaveAttribute('href', '/orders')
     expect(screen.getByRole('menuitem', { name: /我的库存/ })).toHaveAttribute('href', '/items')
     expect(screen.getByRole('menuitem', { name: /我的履约单/ })).toHaveAttribute('href', '/fulfillments')
+    expect(screen.getByRole('menuitem', { name: /收货地址/ })).toHaveAttribute('href', '/addresses')
     expect(screen.getByRole('menuitem', { name: /账号设置/ })).toHaveAttribute('href', '/settings')
 
     fireEvent.click(toggle)

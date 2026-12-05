@@ -7,6 +7,8 @@ export type CategoryKind = Category['kind']
 export type Subject = components['schemas']['Subject']
 export type SubjectKind = Subject['kind']
 export type ProductSummary = components['schemas']['ProductSummary']
+export type ProductDetail = components['schemas']['ProductDetail']
+export type Sku = components['schemas']['Sku']
 export type ProductKind = ProductSummary['kind']
 
 export type ProductPage = paths['/products']['get']['responses']['200']['content']['application/json']
@@ -33,6 +35,17 @@ export async function getSubjects(kind?: SubjectKind): Promise<Subject[]> {
   const { data } = await client.get<Subject[]>('/subjects', {
     params: kind === undefined ? undefined : { kind },
   })
+  return data
+}
+
+export async function getProductDetail(
+  productId: string | number,
+  signal?: AbortSignal,
+): Promise<ProductDetail> {
+  const { data } = await client.get<ProductDetail>(
+    `/products/${encodeURIComponent(String(productId))}`,
+    { signal },
+  )
   return data
 }
 

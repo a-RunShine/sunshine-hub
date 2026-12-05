@@ -1,16 +1,23 @@
 import { createBrowserRouter } from 'react-router-dom'
 import Placeholder from '@/views/Placeholder'
+import AddressBookPage from '@/views/addresses/AddressBookPage'
 import LoginPage from '@/views/auth/LoginPage'
 import RegisterPage from '@/views/auth/RegisterPage'
 import CampaignPage from '@/views/campaign/CampaignPage'
 import CatalogPage from '@/views/catalog/CatalogPage'
+import ProductDetailPage from '@/views/catalog/ProductDetailPage'
 import ProductsRedirect from '@/views/catalog/ProductsRedirect'
 import AnnouncementDetailPage from '@/views/content/AnnouncementDetailPage'
 import AnnouncementListPage from '@/views/content/AnnouncementListPage'
 import EventDetailPage from '@/views/content/EventDetailPage'
 import EventListPage from '@/views/content/EventListPage'
 import HomePage from '@/views/home/HomePage'
+import ItemLibraryPage from '@/views/items/ItemLibraryPage'
+import OrderDetailPage from '@/views/orders/OrderDetailPage'
+import OrderListPage from '@/views/orders/OrderListPage'
 import SettingsPage from '@/views/settings/SettingsPage'
+import FulfillmentListPage from '@/views/trade/FulfillmentListPage'
+import RefundDetailPage from '@/views/trade/RefundDetailPage'
 import { AppShell } from '@/components/layout/AppShell'
 import RequireAuth from './RequireAuth'
 
@@ -19,13 +26,22 @@ export const router = createBrowserRouter([
   { path: '/virtual', element: <AppShell><CatalogPage kind="VIRTUAL" /></AppShell> },
   { path: '/merch', element: <AppShell><CatalogPage kind="PHYSICAL" /></AppShell> },
   { path: '/products', element: <AppShell><ProductsRedirect /></AppShell> },
-  { path: '/products/:productId', element: <Placeholder title="商品详情" note="含规格选择" /> },
+  {
+    path: '/products/:productId',
+    element: (
+      <AppShell>
+        <ProductDetailPage />
+      </AppShell>
+    ),
+  },
   { path: '/campaigns/:campaignId', element: <CampaignPage /> },
   {
     path: '/orders',
     element: (
       <RequireAuth>
-        <Placeholder title="我的订单" />
+        <AppShell>
+          <OrderListPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
@@ -33,7 +49,9 @@ export const router = createBrowserRouter([
     path: '/orders/:orderNo',
     element: (
       <RequireAuth>
-        <Placeholder title="订单详情" note="含剩余支付秒数" />
+        <AppShell>
+          <OrderDetailPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
@@ -41,7 +59,9 @@ export const router = createBrowserRouter([
     path: '/items',
     element: (
       <RequireAuth>
-        <Placeholder title="我的道具库" note="虚拟道具与限量藏品" />
+        <AppShell>
+          <ItemLibraryPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
@@ -49,7 +69,9 @@ export const router = createBrowserRouter([
     path: '/fulfillments',
     element: (
       <RequireAuth>
-        <Placeholder title="履约单" note="发货状态与物流单号" />
+        <AppShell>
+          <FulfillmentListPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
@@ -57,7 +79,9 @@ export const router = createBrowserRouter([
     path: '/refunds/:refundNo',
     element: (
       <RequireAuth>
-        <Placeholder title="退款详情" />
+        <AppShell>
+          <RefundDetailPage />
+        </AppShell>
       </RequireAuth>
     ),
   },
@@ -95,6 +119,16 @@ export const router = createBrowserRouter([
   },
   { path: '/login', element: <AppShell><LoginPage /></AppShell> },
   { path: '/register', element: <AppShell><RegisterPage /></AppShell> },
+  {
+    path: '/addresses',
+    element: (
+      <RequireAuth>
+        <AppShell>
+          <AddressBookPage />
+        </AppShell>
+      </RequireAuth>
+    ),
+  },
   {
     path: '/settings',
     element: (
