@@ -60,6 +60,15 @@ class ArchitectureTest {
                     .resideInAPackage("org.springframework..");
 
     @ArchTest
+    static final ArchRule rocketmq_details_are_confined_to_the_adapter =
+            noClasses()
+                    .that()
+                    .resideOutsideOfPackage("com.sunshinefps.shared.messaging.rocketmq..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAPackage("org.apache.rocketmq..");
+
+    @ArchTest
     static final ArchRule domain_is_free_of_infrastructure =
             noClasses()
                     .that()
