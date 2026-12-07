@@ -29,7 +29,6 @@ public final class RocketMqTestContainers {
                             Wait.forLogMessage(".*The Name Server boot success.*", 1)
                                     .withStartupTimeout(Duration.ofMinutes(2)));
 
-    // broker 注册到 namesrv 的地址要能被宿主机客户端连上，所以宿主机端口与容器监听端口固定为同一个号。
     private static final GenericContainer<?> BROKER =
             new FixedHostPortGenericContainer<>(IMAGE)
                     .withFixedExposedPort(BROKER_PORT, BROKER_PORT)

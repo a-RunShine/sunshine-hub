@@ -34,40 +34,46 @@ class MessagingSmokeIT extends AbstractInfrastructureIT {
 
     @Test
     void everyRoutePublishesAndConsumes() throws InterruptedException {
+        String run = UUID.randomUUID().toString();
+        Map<MessageRoute, String> keys = new EnumMap<>(MessageRoute.class);
         Map<MessageRoute, BlockingQueue<Received>> received = new EnumMap<>(MessageRoute.class);
+
         for (MessageRoute route : MessageRoute.values()) {
+            String key = run + ":" + route.tag();
             BlockingQueue<Received> queue = new LinkedBlockingQueue<>();
+            keys.put(route, key);
             received.put(route, queue);
             consumer.subscribe(
                     route,
                     SmokePayload.class,
-                    (key, payload) -> queue.add(new Received(key, payload)));
+                    (messageKey, payload) -> enqueue(queue, key, messageKey, payload));
         }
 
         for (MessageRoute route : MessageRoute.values()) {
-            publisher.publish(route, "key-" + route.tag(), new SmokePayload(route.tag(), 1));
+            publisher.publish(route, keys.get(route), new SmokePayload(route.tag(), 1));
         }
 
         for (MessageRoute route : MessageRoute.values()) {
             Received message = received.get(route).poll(30, TimeUnit.SECONDS);
 
             assertThat(message).as("route %s", route).isNotNull();
-            assertThat(message.key()).isEqualTo("key-" + route.tag());
+            assertThat(message.key()).isEqualTo(keys.get(route));
             assertThat(message.payload()).isEqualTo(new SmokePayload(route.tag(), 1));
         }
     }
 
     @Test
     void scheduledMessageArrivesAfterItsDeliveryTime() throws InterruptedException {
+        String key = UUID.randomUUID() + ":scheduled";
         BlockingQueue<Received> received = new LinkedBlockingQueue<>();
         consumer.subscribe(
                 MessageRoute.ORDER_TIMEOUT,
                 SmokePayload.class,
-                (key, payload) -> received.add(new Received(key, payload)));
+                (messageKey, payload) -> enqueue(received, key, messageKey, payload));
 
         publisher.publishLater(
                 MessageRoute.ORDER_TIMEOUT,
-                "key-scheduled",
+                key,
                 new SmokePayload("scheduled", 2),
                 Instant.now().plusSeconds(3));
 
@@ -75,8 +81,15 @@ class MessagingSmokeIT extends AbstractInfrastructureIT {
         Received message = received.poll(60, TimeUnit.SECONDS);
 
         assertThat(message).isNotNull();
-        assertThat(message.key()).isEqualTo("key-scheduled");
+        assertThat(message.key()).isEqualTo(key);
         assertThat(message.payload()).isEqualTo(new SmokePayload("scheduled", 2));
+    }
+
+    private static void enqueue(
+            BlockingQueue<Received> queue, String expectedKey, String key, SmokePayload payload) {
+        if (expectedKey.equals(key)) {
+            queue.add(new Received(key, payload));
+        }
     }
 
     private record Received(String key, SmokePayload payload) {}

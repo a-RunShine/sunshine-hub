@@ -5,11 +5,11 @@ import com.sunshinefps.shared.messaging.MessageConsumer;
 import com.sunshinefps.shared.messaging.MessageHandler;
 import com.sunshinefps.shared.messaging.MessageRoute;
 import com.sunshinefps.shared.messaging.MessagingException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
@@ -19,6 +19,7 @@ import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyContext;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.common.consumer.ConsumeFromWhere;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,8 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
 
     private boolean lifecycleStarted;
 
+    private Set<String> subscribedTopics = Set.of();
+
     RocketMqMessageConsumer(RocketMqProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
@@ -48,6 +51,7 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
         Objects.requireNonNull(route, "route");
         Objects.requireNonNull(payloadType, "payloadType");
         Objects.requireNonNull(handler, "handler");
+        boolean newRoute = !subscriptions.containsKey(route);
         subscriptions
                 .computeIfAbsent(route, ignored -> new CopyOnWriteArrayList<>())
                 .add(
@@ -55,8 +59,13 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
                                 payloadType,
                                 (key, payload) -> handler.handle(key, payloadType.cast(payload))));
         synchronized (this) {
-            if (lifecycleStarted) {
-                startConsumer();
+            if (!lifecycleStarted) {
+                return;
+            }
+            if (consumer == null) {
+                startConsumer(false);
+            } else if (newRoute) {
+                restartConsumer(!subscribedTopics.contains(route.topic()));
             }
         }
     }
@@ -64,7 +73,7 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
     @Override
     public synchronized void start() {
         lifecycleStarted = true;
-        startConsumer();
+        startConsumer(false);
     }
 
     @Override
@@ -74,24 +83,7 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
             consumer.shutdown();
             consumer = null;
         }
-    }
-
-    private void startConsumer() {
-        if (consumer != null || subscriptions.isEmpty()) {
-            return;
-        }
-        DefaultMQPushConsumer created = new DefaultMQPushConsumer(properties.consumerGroup());
-        created.setNamesrvAddr(properties.namesrvAddress());
-        created.registerMessageListener((MessageListenerConcurrently) this::consume);
-        try {
-            for (Map.Entry<String, String> topic : tagsByTopic().entrySet()) {
-                created.subscribe(topic.getKey(), topic.getValue());
-            }
-            created.start();
-        } catch (MQClientException e) {
-            throw new MessagingException("启动消息消费者失败", e);
-        }
-        consumer = created;
+        subscribedTopics = Set.of();
     }
 
     @Override
@@ -99,8 +91,37 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
         return consumer != null;
     }
 
+    private void startConsumer(boolean fromFirstOffset) {
+        if (consumer != null || subscriptions.isEmpty()) {
+            return;
+        }
+        DefaultMQPushConsumer created = new DefaultMQPushConsumer(properties.consumerGroup());
+        created.setNamesrvAddr(properties.namesrvAddress());
+        if (fromFirstOffset) {
+            created.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
+        }
+        created.registerMessageListener((MessageListenerConcurrently) this::consume);
+        Map<String, String> topics = tagsByTopic();
+        try {
+            for (Map.Entry<String, String> topic : topics.entrySet()) {
+                created.subscribe(topic.getKey(), topic.getValue());
+            }
+            created.start();
+        } catch (MQClientException e) {
+            throw new MessagingException("启动消息消费者失败", e);
+        }
+        consumer = created;
+        subscribedTopics = Set.copyOf(topics.keySet());
+    }
+
+    private void restartConsumer(boolean fromFirstOffset) {
+        consumer.shutdown();
+        consumer = null;
+        startConsumer(fromFirstOffset);
+    }
+
     private Map<String, String> tagsByTopic() {
-        return Arrays.stream(MessageRoute.values())
+        return subscriptions.keySet().stream()
                 .collect(
                         Collectors.groupingBy(
                                 MessageRoute::topic,
