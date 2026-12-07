@@ -55,3 +55,10 @@ CREATE TABLE t_product_subject (
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci;
+
+INSERT INTO t_category (name, kind, sort_order)
+VALUES ('武器皮肤', 'VIRTUAL', 1),
+       ('角色皮肤', 'VIRTUAL', 2),
+       ('徽章', 'PHYSICAL', 3),
+       ('手办', 'PHYSICAL', 4),
+       ('服饰', 'PHYSICAL', 5);

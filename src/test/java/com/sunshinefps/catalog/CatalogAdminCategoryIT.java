@@ -13,24 +13,26 @@ class CatalogAdminCategoryIT extends AbstractCatalogIT {
 
     @Test
     void 创建的分类按排序值升序出现在公开列表并支持形态筛选() throws Exception {
-        postJson("/admin/categories", Map.of("name", "武器皮肤", "kind", "VIRTUAL", "sortOrder", 2))
+        postJson("/admin/categories", Map.of("name", "测试虚拟分类", "kind", "VIRTUAL", "sortOrder", 100))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.kind").value("VIRTUAL"));
 
-        postJson("/admin/categories", Map.of("name", "徽章", "kind", "PHYSICAL", "sortOrder", 1))
+        postJson(
+                        "/admin/categories",
+                        Map.of("name", "测试实体分类", "kind", "PHYSICAL", "sortOrder", 101))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(get("/categories"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].name").value("徽章"))
-                .andExpect(jsonPath("$[1].name").value("武器皮肤"));
+                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$[5].name").value("测试虚拟分类"))
+                .andExpect(jsonPath("$[6].name").value("测试实体分类"));
 
         mockMvc.perform(get("/categories").param("kind", "VIRTUAL"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("武器皮肤"));
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[2].name").value("测试虚拟分类"));
     }
 
     @Test
@@ -39,17 +41,17 @@ class CatalogAdminCategoryIT extends AbstractCatalogIT {
                 idOf(
                         postJson(
                                         "/admin/categories",
-                                        Map.of("name", "武器皮肤", "kind", "VIRTUAL", "sortOrder", 2))
+                                        Map.of("name", "测试分类", "kind", "VIRTUAL", "sortOrder", 100))
                                 .andExpect(status().isCreated()));
 
         putJson(
                         "/admin/categories/" + id,
-                        Map.of("name", "近战武器", "kind", "PHYSICAL", "sortOrder", 5))
+                        Map.of("name", "近战武器", "kind", "PHYSICAL", "sortOrder", 101))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id))
                 .andExpect(jsonPath("$.name").value("近战武器"))
                 .andExpect(jsonPath("$.kind").value("PHYSICAL"))
-                .andExpect(jsonPath("$.sortOrder").value(5));
+                .andExpect(jsonPath("$.sortOrder").value(101));
     }
 
     @Test
@@ -58,14 +60,20 @@ class CatalogAdminCategoryIT extends AbstractCatalogIT {
                 idOf(
                         postJson(
                                         "/admin/categories",
-                                        Map.of("name", "徽章", "kind", "PHYSICAL", "sortOrder", 1))
+                                        Map.of(
+                                                "name",
+                                                "测试分类",
+                                                "kind",
+                                                "PHYSICAL",
+                                                "sortOrder",
+                                                100))
                                 .andExpect(status().isCreated()));
 
         mockMvc.perform(delete("/admin/categories/" + id)).andExpect(status().isNoContent());
 
         mockMvc.perform(get("/categories"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.length()").value(5));
     }
 
     @Test
