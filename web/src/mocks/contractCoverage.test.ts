@@ -117,6 +117,11 @@ const COVERAGE_TARGETS: readonly CoverageTarget[] = [
     selectFailure: (scenario) => scenario.signFailure,
   },
   {
+    label: 'POST /refunds',
+    operation: openapi.paths['/refunds'].post!,
+    selectFailure: (scenario) => scenario.refundFailure,
+  },
+  {
     label: 'POST /admin/categories',
     operation: openapi.paths['/admin/categories'].post!,
     selectFailure: (scenario) => scenario.categoryFailure,
