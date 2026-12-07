@@ -1,8 +1,3 @@
-//
-// pr-preflight.sh 的离线回归测试：用临时假 gh 注入 PATH，
-// 不访问网络、不依赖真实 gh 登录。
-//
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
