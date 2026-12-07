@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sunshinefps.catalog.domain.ProductKind;
 import com.sunshinefps.catalog.internal.persistence.CategoryEntity;
 import com.sunshinefps.catalog.internal.persistence.CategoryMapper;
 import com.sunshinefps.catalog.internal.persistence.ProductEntity;
@@ -63,26 +62,17 @@ public class ProductService {
         this.objectMapper = objectMapper;
     }
 
-    public ProductPageResponse search(
-            ProductKind kind,
-            Long categoryId,
-            Long subjectId,
-            String keyword,
-            Boolean limited,
-            int page,
-            int size) {
+    public ProductPageResponse search(ProductSearchCriteria criteria, int page, int size) {
         if (page < 1) {
             throw new BizException(ErrorCode.BAD_REQUEST, "page 必须大于等于 1");
         }
         if (size < 1 || size > 50) {
             throw new BizException(ErrorCode.BAD_REQUEST, "size 必须在 1 到 50 之间");
         }
-        long total =
-                productMapper.selectCount(
-                        buildQuery(kind, categoryId, subjectId, keyword, limited));
+        long total = productMapper.selectCount(buildQuery(criteria));
         var products =
                 productMapper.selectList(
-                        buildQuery(kind, categoryId, subjectId, keyword, limited)
+                        buildQuery(criteria)
                                 .orderByAsc(ProductEntity::getId)
                                 .last("LIMIT " + size + " OFFSET " + ((long) (page - 1) * size)));
         var productIds = products.stream().map(ProductEntity::getId).toList();
@@ -101,24 +91,24 @@ public class ProductService {
                                                         product.getId(), List.of()),
                                                 product.getCoverUrl(),
                                                 minPrices.getOrDefault(product.getId(), 0L),
-                                                product.getTotalLimit() != null))
+                                                isLimited(product)))
                         .toList();
         return new ProductPageResponse(items, page, size, total);
     }
 
-    private static LambdaQueryWrapper<ProductEntity> buildQuery(
-            ProductKind kind, Long categoryId, Long subjectId, String keyword, Boolean limited) {
+    private static LambdaQueryWrapper<ProductEntity> buildQuery(ProductSearchCriteria criteria) {
         var query = Wrappers.<ProductEntity>lambdaQuery();
-        query.eq(kind != null, ProductEntity::getKind, kind);
-        query.eq(categoryId != null, ProductEntity::getCategoryId, categoryId);
-        if (limited != null) {
-            if (limited) {
+        query.eq(criteria.kind() != null, ProductEntity::getKind, criteria.kind());
+        query.eq(
+                criteria.categoryId() != null, ProductEntity::getCategoryId, criteria.categoryId());
+        if (criteria.limited() != null) {
+            if (criteria.limited()) {
                 query.isNotNull(ProductEntity::getTotalLimit);
             } else {
                 query.isNull(ProductEntity::getTotalLimit);
             }
         }
-        String normalizedKeyword = keyword == null ? "" : keyword.strip();
+        String normalizedKeyword = criteria.keyword() == null ? "" : criteria.keyword().strip();
         if (!normalizedKeyword.isEmpty()) {
             String lower = normalizedKeyword.toLowerCase(Locale.ROOT);
             query.apply(
@@ -126,13 +116,17 @@ public class ProductService {
                             + " OR LOWER(COALESCE(description, '')) LIKE CONCAT('%', {0}, '%'))",
                     lower);
         }
-        if (subjectId != null) {
+        if (criteria.subjectId() != null) {
             query.exists(
                     "SELECT 1 FROM t_product_subject ps"
                             + " WHERE ps.product_id = t_product.id AND ps.subject_id = {0}",
-                    subjectId);
+                    criteria.subjectId());
         }
         return query;
+    }
+
+    private static boolean isLimited(ProductEntity product) {
+        return product.getTotalLimit() != null;
     }
 
     public ProductDetailResponse detail(Long productId) {
@@ -216,7 +210,7 @@ public class ProductService {
                 subjectIds,
                 entity.getDescription(),
                 entity.getCoverUrl(),
-                entity.getTotalLimit() != null,
+                isLimited(entity),
                 entity.getTotalLimit(),
                 entity.getPurchaseLimit(),
                 skus);
@@ -236,7 +230,8 @@ public class ProductService {
                 || input.name() == null
                 || input.name().isBlank()
                 || input.price() == null
-                || input.stock() == null) {
+                || input.stock() == null
+                || input.stock() < 0) {
             throw new BizException(ErrorCode.BAD_REQUEST, "规格参数不合法");
         }
     }

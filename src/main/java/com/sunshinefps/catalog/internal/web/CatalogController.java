@@ -3,6 +3,7 @@ package com.sunshinefps.catalog.internal.web;
 import com.sunshinefps.catalog.domain.ProductKind;
 import com.sunshinefps.catalog.domain.SubjectKind;
 import com.sunshinefps.catalog.internal.service.CategoryService;
+import com.sunshinefps.catalog.internal.service.ProductSearchCriteria;
 import com.sunshinefps.catalog.internal.service.ProductService;
 import com.sunshinefps.catalog.internal.service.SubjectService;
 import com.sunshinefps.catalog.internal.web.dto.CategoryResponse;
@@ -52,7 +53,8 @@ public class CatalogController {
             @RequestParam(required = false) Boolean limited,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return productService.search(kind, categoryId, subjectId, keyword, limited, page, size);
+        var criteria = new ProductSearchCriteria(kind, categoryId, subjectId, keyword, limited);
+        return productService.search(criteria, page, size);
     }
 
     @GetMapping("/products/{productId}")

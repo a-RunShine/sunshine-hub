@@ -73,6 +73,24 @@ class CatalogSkuIT extends AbstractCatalogIT {
     }
 
     @Test
+    void 规格库存为负数返回400() throws Exception {
+        long category = createCategory("武器皮肤", "VIRTUAL", 1);
+        long productId =
+                idOf(
+                        postJson(
+                                        "/admin/products",
+                                        productBody(
+                                                "AWP | 二西莫夫", "VIRTUAL", category, List.of(), "涂装"))
+                                .andExpect(status().isCreated()));
+
+        postJson(
+                        "/admin/products/" + productId + "/skus",
+                        List.of(Map.of("name", "默认", "price", 9900, "stock", -1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
     void 为不存在的商品追加规格返回404() throws Exception {
         postJson(
                         "/admin/products/999999/skus",
