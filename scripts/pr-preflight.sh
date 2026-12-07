@@ -73,17 +73,26 @@ fi
 
 # --- 查询 PR 状态 ---
 # 不依赖外部 jq：gh 内置 --jq 一次取出四个字段，用 | 分隔。
-# 查不到时 gh 退出非零、错误信息走 stderr，合并进捕获结果后区分 not found。
-view=$(gh pr view "$pr" --json state,headRefOid,number,url \
-  --jq '"\(.number)|\(.state)|\(.headRefOid)|\(.url)"' 2>&1) || {
-  if printf '%s' "$view" | grep -qi "Could not resolve to a PullRequest"; then
+# 只把 stdout 当数据；stderr 单独收集，用来区分「PR 不存在」与其他查询失败。
+# 别把 stderr 并进 stdout：gh 会往 stderr 打 hint，混进来会让下面的字段解析错位。
+gh_stderr=$(mktemp)
+trap 'rm -f "$gh_stderr"' EXIT
+
+if view=$(gh pr view "$pr" --json state,headRefOid,number,url \
+  --jq '"\(.number)|\(.state)|\(.headRefOid)|\(.url)"' 2>"$gh_stderr"); then
+  :
+else
+  err=$(cat "$gh_stderr")
+  if grep -qi "Could not resolve to a PullRequest" <<< "$err"; then
     echo "错误：PR #$pr 不存在，确认编号是否正确。" >&2
     exit 4
   fi
   echo "错误：查询 PR #$pr 失败：" >&2
-  printf '%s\n' "$view" >&2
+  printf '%s\n' "$err" >&2
   exit 1
-}
+fi
+rm -f "$gh_stderr"
+trap - EXIT
 
 IFS='|' read -r number state head_ref_oid url <<< "$view"
 
@@ -97,7 +106,7 @@ case "$state" in
     ;;
   MERGED|CLOSED)
     cat >&2 <<EOF
-PR #$number 已 $state，不要再继续 push 这张 PR 的旧分支。
+PR #$number 已 ${state}，不要再继续 push 这张 PR 的旧分支。
 合并（或关闭）之后再 push 的提交不会进 main；需要保留这笔改动时，从最新 main 开新分支，把改动 cherry-pick 或重做，再开新 PR：
 
   git fetch origin
