@@ -25,6 +25,7 @@
     <archunit.version>1.4.1</archunit.version>
     <spotless.version>2.44.0</spotless.version>
     <checkstyle.version>3.6.0</checkstyle.version>
+    <rocketmq.version>5.3.1</rocketmq.version>
     <!-- Spring Boot 3.5.3 起默认带的 Surefire 有回归：字段声明的 @ArchTest 不执行。
          pin 到 3.5.2，否则架构规则装上了也不跑。 -->
     <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
@@ -46,6 +47,11 @@
     <dependency>
       <groupId>org.springframework.session</groupId>
       <artifactId>spring-session-data-redis</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.rocketmq</groupId>
+      <artifactId>rocketmq-client</artifactId>
+      <version>${rocketmq.version}</version>
     </dependency>
     <dependency>
       <groupId>com.baomidou</groupId>
