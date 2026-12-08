@@ -176,6 +176,34 @@ export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
 
 **2026-11-16 交接记录**：ArchUnit 有一条静默失效的暗坑（版本读不了当前 JDK 字节码时规则会悄悄不生效），已被 `ArchUnitImportTest` 兜住。**那个测试红了不要改测试**，去查 ArchUnit 版本与 JDK 字节码的兼容性。
 
+## RocketMQ Testcontainers 的两个暗坑（2026-12-07，`20e5289`）
+
+消息骨架的集成测试用 [RocketMqTestContainers.java](../../src/test/java/com/sunshinefps/support/RocketMqTestContainers.java) 起 `apache/rocketmq:5.3.1` 的 namesrv 与 broker（Redis 是 `redis:7-alpine`，MySQL 是 `mysql:8.4`）。下面两条不处理，测试会以看似无关的方式失败。
+
+### broker 的宿主机端口必须与容器监听端口同号
+
+RocketMQ 客户端先从 namesrv 查到 broker 注册的地址，再直连这个地址；broker 注册的是 `brokerIP1:listenPort`，不是 Testcontainers 映射出来的随机宿主机端口。默认配置下客户端拿到的是容器内地址或没映射的端口，宿主机连不上，表现为 `No route info of this topic` 或连接超时。
+
+正确做法：
+
+- 先用 `ServerSocket(0)` 占一个空闲端口 `P`；
+- 用 `FixedHostPortGenericContainer.withFixedExposedPort(P, P)` 把宿主机 `P` 映射到容器 `P`；
+- broker 配置里写 `listenPort=P` 与 `brokerIP1=127.0.0.1`。
+
+`docker compose` 里固定成 30911 是同一件事的静态版本，见 `infra/broker.conf`。
+
+### 等 broker 注册要用 `mqadmin clusterList`，不能用 boot success 日志
+
+2026-12-07 本机实测：broker 日志出现 `The broker[...] boot success` 后约 10 秒，才出现 `Registering current broker to name server completed`。拿 boot success 当日志等待条件，客户端会在 namesrv 还查不到 broker 时开始发送，直接报 `MQClientException: No route info of this topic`。
+
+等待条件改成在 broker 容器内能查到 broker：
+
+```java
+Wait.forSuccessfulCommand("sh mqadmin clusterList -n namesrv:9876 | grep -q broker-a")
+```
+
+`mqadmin` 在镜像的 `/home/rocketmq/rocketmq-5.3.1/bin` 工作目录下，直接 `sh mqadmin` 即可。
+
 ## 前端构建
 
 **2026-11-16 交接记录**：pnpm 是 12。`web/pnpm-workspace.yaml` 的 `allowBuilds` 是这个版本的配置方式，**不是** `package.json` 的 `pnpm` 字段。写错地方不会报错，只会不生效。
