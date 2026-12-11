@@ -4,11 +4,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.sunshinefps.catalog.CatalogFacade;
 import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
+import com.sunshinefps.shared.cache.CacheEvictor;
 import com.sunshinefps.shared.cache.CacheProperties;
-import com.sunshinefps.shared.cache.EvictRetryPayload;
 import com.sunshinefps.shared.cache.LogicalExpireCache;
-import com.sunshinefps.shared.messaging.MessagePublisher;
-import com.sunshinefps.shared.messaging.MessageRoute;
 import com.sunshinefps.trade.domain.CampaignStatus;
 import com.sunshinefps.trade.domain.CampaignType;
 import com.sunshinefps.trade.domain.UnitStatus;
@@ -25,7 +23,6 @@ import com.sunshinefps.trade.internal.web.dto.CampaignSummaryResponse;
 import com.sunshinefps.trade.internal.web.dto.FlashCampaignDetailResponse;
 import com.sunshinefps.trade.internal.web.dto.SimpleCampaignDetailResponse;
 import com.sunshinefps.trade.internal.web.dto.UpcomingResponse;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -39,8 +36,6 @@ import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class CampaignService {
@@ -63,7 +58,7 @@ public class CampaignService {
 
     private final CacheProperties cacheProperties;
 
-    private final MessagePublisher publisher;
+    private final CacheEvictor evictor;
 
     public CampaignService(
             CampaignMapper campaignMapper,
@@ -74,7 +69,7 @@ public class CampaignService {
             CatalogFacade catalogFacade,
             LogicalExpireCache cache,
             CacheProperties cacheProperties,
-            MessagePublisher publisher) {
+            CacheEvictor evictor) {
         this.campaignMapper = campaignMapper;
         this.allocationMapper = allocationMapper;
         this.unitMapper = unitMapper;
@@ -83,7 +78,7 @@ public class CampaignService {
         this.catalogFacade = catalogFacade;
         this.cache = cache;
         this.cacheProperties = cacheProperties;
-        this.publisher = publisher;
+        this.evictor = evictor;
     }
 
     @Transactional
@@ -134,7 +129,7 @@ public class CampaignService {
             allocation.setVersion(0);
             allocationMapper.insert(allocation);
         }
-        evictAfterCommit("campaign:detail:" + entity.getId());
+        evictor.evictAfterCommit("campaign:detail:" + entity.getId());
         return toDetail(snapshotOf(entity), Optional.empty());
     }
 
@@ -183,7 +178,7 @@ public class CampaignService {
             if (unitCount == 0) {
                 initUnitPool(campaignId, campaign.getProductId(), total);
             }
-            evictAfterCommit("campaign:detail:" + campaignId);
+            evictor.evictAfterCommit("campaign:detail:" + campaignId);
             return toView(created);
         }
         if (current.getTotal() != null && current.getTotal() == total && unitCount == total) {
@@ -213,7 +208,7 @@ public class CampaignService {
         if (unitCount == 0) {
             initUnitPool(campaignId, campaign.getProductId(), total);
         }
-        evictAfterCommit("campaign:detail:" + campaignId);
+        evictor.evictAfterCommit("campaign:detail:" + campaignId);
         return toView(next);
     }
 
@@ -241,7 +236,7 @@ public class CampaignService {
                                     .eq(AllocationEntity::getCampaignId, campaignId)
                                     .eq(AllocationEntity::getVersion, current.getVersion()));
             if (rows == 1) {
-                evictNow("campaign:detail:" + campaignId);
+                evictor.evictNow("campaign:detail:" + campaignId);
                 return pending;
             }
         }
@@ -360,37 +355,6 @@ public class CampaignService {
                 toView(loadAllocation(entity.getId())),
                 entity.getCampaignLimit(),
                 entity.getDiscountPrice());
-    }
-
-    private void evictAfterCommit(String key) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            evictNow(key);
-                        }
-                    });
-        } else {
-            evictNow(key);
-        }
-    }
-
-    private void evictNow(String key) {
-        try {
-            cache.evict(key);
-        } catch (RuntimeException e) {
-            log.warn("删除场次缓存失败，投递补偿：key={}", key, e);
-            try {
-                publisher.publishLater(
-                        MessageRoute.EVICT_RETRY,
-                        key,
-                        new EvictRetryPayload(key, 1),
-                        Instant.now().plusSeconds(1));
-            } catch (RuntimeException publishFailure) {
-                log.warn("投递删除补偿失败，等待物理过期兜底：key={}", key, publishFailure);
-            }
-        }
     }
 
     private CampaignDetailResponse toDetail(CampaignSnapshot snapshot, Optional<Long> accountId) {

@@ -23,12 +23,9 @@ import com.sunshinefps.catalog.internal.web.dto.SkuInput;
 import com.sunshinefps.catalog.internal.web.dto.SkuResponse;
 import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
+import com.sunshinefps.shared.cache.CacheEvictor;
 import com.sunshinefps.shared.cache.CacheProperties;
-import com.sunshinefps.shared.cache.EvictRetryPayload;
 import com.sunshinefps.shared.cache.LogicalExpireCache;
-import com.sunshinefps.shared.messaging.MessagePublisher;
-import com.sunshinefps.shared.messaging.MessageRoute;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,17 +33,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class ProductService {
-
-    private static final Logger log = LoggerFactory.getLogger(ProductService.class);
 
     private final ProductMapper productMapper;
 
@@ -64,7 +55,7 @@ public class ProductService {
 
     private final CacheProperties cacheProperties;
 
-    private final MessagePublisher publisher;
+    private final CacheEvictor evictor;
 
     public ProductService(
             ProductMapper productMapper,
@@ -75,7 +66,7 @@ public class ProductService {
             ObjectMapper objectMapper,
             LogicalExpireCache cache,
             CacheProperties cacheProperties,
-            MessagePublisher publisher) {
+            CacheEvictor evictor) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.subjectMapper = subjectMapper;
@@ -84,7 +75,7 @@ public class ProductService {
         this.objectMapper = objectMapper;
         this.cache = cache;
         this.cacheProperties = cacheProperties;
-        this.publisher = publisher;
+        this.evictor = evictor;
     }
 
     public ProductPageResponse search(ProductSearchCriteria criteria, int page, int size) {
@@ -184,7 +175,7 @@ public class ProductService {
         apply(entity, input);
         productMapper.insert(entity);
         linkSubjects(entity.getId(), subjectIds);
-        evictAfterCommit("product:detail:" + entity.getId());
+        evictor.evictAfterCommit("product:detail:" + entity.getId());
         return toDetail(entity);
     }
 
@@ -204,7 +195,7 @@ public class ProductService {
                 Wrappers.<ProductSubjectEntity>lambdaQuery()
                         .eq(ProductSubjectEntity::getProductId, productId));
         linkSubjects(productId, subjectIds);
-        evictAfterCommit("product:detail:" + productId);
+        evictor.evictAfterCommit("product:detail:" + productId);
         return toDetail(entity);
     }
 
@@ -226,7 +217,7 @@ public class ProductService {
             skuMapper.insert(entity);
             responses.add(toSkuResponse(entity));
         }
-        evictAfterCommit("product:detail:" + productId);
+        evictor.evictAfterCommit("product:detail:" + productId);
         return responses;
     }
 
@@ -363,37 +354,6 @@ public class ProductService {
         entity.setCoverUrl(input.coverUrl());
         entity.setTotalLimit(input.totalLimit());
         entity.setPurchaseLimit(input.purchaseLimit());
-    }
-
-    private void evictAfterCommit(String key) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            evictNow(key);
-                        }
-                    });
-        } else {
-            evictNow(key);
-        }
-    }
-
-    private void evictNow(String key) {
-        try {
-            cache.evict(key);
-        } catch (RuntimeException e) {
-            log.warn("删除商品缓存失败，投递补偿：key={}", key, e);
-            try {
-                publisher.publishLater(
-                        MessageRoute.EVICT_RETRY,
-                        key,
-                        new EvictRetryPayload(key, 1),
-                        Instant.now().plusSeconds(1));
-            } catch (RuntimeException publishFailure) {
-                log.warn("投递删除补偿失败，等待物理过期兜底：key={}", key, publishFailure);
-            }
-        }
     }
 
     private CategoryEntity requireCategory(Long categoryId) {
