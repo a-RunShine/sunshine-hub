@@ -62,6 +62,8 @@
 >
 > **2026-12-04 更新（分支 `chore/retro-guardrails-20261204`，PR #103）**：上条 2026-11-22 的 `contract` 行号断言 **superseded**。当前 `contract` job 范围为 `ci.yml:95-136`：`checkout@v4` 增加 `fetch-depth: 0`（`:99-101`），否则取不到 `origin/main`；`redocly lint` 在 `:107-108`；`node scripts/check-doc-links.mjs` 在 `:112-113`；`./scripts/check-glossary.sh` 全仓扫描在 `:117-118`；新增「扫本次新增行的术语候选」在 `:120-124`（仅在 `pull_request` 触发，`:123` 先 `git rev-parse --verify origin/main` 断言基准存在，`:124` 再跑 `--changed=origin/main`）；`./scripts/test-check-glossary.sh` 在 `:130-131`；`node --test scripts/*.test.mjs` 在 `:135-136`。**基准缺失现在会让这一步骤红**，不再打印提示后静默 `exit 0`；但术语命中本身仍是 advisory，`check-glossary.sh` 仍恒 `exit 0`，本地直接运行时基准缺失也仍是提示后退出 0。
 
+> **2026-12-11 移除**：docs-sync 自动开 PR 工作流已按 owner 要求删除，`scripts/docs-sync*.test.mjs` 与 fixtures 一并移除；`node --test scripts/*.test.mjs` 仍在，但现在只覆盖 `check-doc-links` 与 `check-ui-primitives`。
+
 ## 前端静态与原语护栏：blocking（2026-11-22，Issue #81）
 
 - **ESLint 边界与样式护栏（`web/eslint.config.js`）**：

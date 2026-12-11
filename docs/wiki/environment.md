@@ -99,6 +99,8 @@ orca orchestration worker-start --from <协调者 terminal> \
 
 读操作走 workflow 顶层最小权限（contents / pull-requests / issues 均 read）；写动作一律经这个 PAT。
 
+> **2026-12-11 移除**：owner 决定去掉自动开 PR 的功能，`.github/workflows/docs-sync.yml` 与 `scripts/docs-sync*` 已删除，本节的 PAT 用途随之失效；仓库 Secrets 里的 `DOCS_SYNC_TOKEN` 可手动删除。
+
 ## 委派 subagent 的可用路径
 
 > **2026-11-25 更新**：下文两条路径都已不是现行。本机现在用 Orca 派工——`/Applications/Orca.app/Contents/Resources/bin/orca orchestration worker-start --agent dsh --environment local --worktree current --repo id:<repoId>`，见页首「Orca 派工路径」。下面 2026-11-16/11-20 的记录按历史保留。

@@ -130,7 +130,7 @@ jobs:
       - name: 术语检查脚本的回归测试
         run: ./scripts/test-check-glossary.sh
 
-      # scripts/*.test.mjs 是纯离屏回归测试（不联网、不跑 git/gh），钉住 docs-sync、
+      # scripts/*.test.mjs 是纯离屏回归测试（不联网、不跑 git/gh），钉住
       # check-doc-links、check-ui-primitives 等仓库护栏脚本的行为。
       - name: 仓库脚本回归测试
         run: node --test scripts/*.test.mjs
