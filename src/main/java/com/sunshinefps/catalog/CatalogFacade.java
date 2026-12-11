@@ -1,3 +1,9 @@
 package com.sunshinefps.catalog;
 
-public interface CatalogFacade {}
+import com.sunshinefps.catalog.api.ProductCard;
+import java.util.Optional;
+
+public interface CatalogFacade {
+
+    Optional<ProductCard> card(long productId);
+}
