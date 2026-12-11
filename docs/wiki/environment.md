@@ -294,6 +294,12 @@ gh api repos/a-RunShine/sunshine-hub/issues/27 --jq .issue_dependencies_summary.
 
 候选改进：把这条 caveat 补进 `docs/agents/issue-tracker.md`，让每个 agent 都看得到，而不是只躺在这一页。
 
+## 阶段 2 后端踩到的三个工具链暗坑（2026-12-11，集成分支 `feat/stage2-identity-trade`）
+
+- **Spring Boot 3.5 已移除 `spring.session.store-type`。** 写 `store-type: none|redis` 不再生效，`spring-session-data-redis` 在 classpath 就会自动装配。要按账号索引作废全部会话（ADR-0008），必须设 `spring.session.redis.repository-type: indexed`；否则只有普通 `RedisSessionRepository`，没有 `findByPrincipalName`。indexed 仓在上下文启动时会急切连接 Redis（keyspace notifications），**测试基类要带 Redis 容器**，否则只想要 MySQL 的商品测试会连 `localhost:36379` 失败。
+- **Spring 测试上下文缓存键包含 `@Import` 组合。** 两个测试基类如果注解组合相同，会共享同一个上下文与同一个 MySQL 容器；非 `@Transactional` 的会话测试写进去的数据会污染商品测试（症状：分类数 5 变 18、`minPrice` 变 0）。用一条有意义的属性把上下文分开，例如 `AbstractSessionIT` 的 `spring.session.redis.namespace=sunshine:session:test`。
+- **Jackson 默认把 `OffsetDateTime` 调整到 UTC。** `ADJUST_DATES_TO_CONTEXT_TIME_ZONE` 默认开启，`2026-12-11T15:00+08:00` 反序列化后再 `toLocalDateTime()` 得到 `07:00`，和 `LocalDateTime.now()`（系统时区）比较会整体差 8 小时，场次状态从 UPCOMING 变 ONGOING。跨时区时间统一按 UTC 存、UTC 比，输出用 `OffsetDateTime.of(local, ZoneOffset.UTC)`；不要靠改全局 Jackson 配置绕，客户端送 `+00:00` 时同样会错。
+
 ## 中间件
 
 **2026-11-16 交接记录**：`docker compose up -d` 起 MySQL(33306)、Redis(36379)、RocketMQ。broker 健康检查探 30911。

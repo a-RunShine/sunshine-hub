@@ -269,6 +269,19 @@
 
 - **2026-11-16**：[contract-gaps](contract-gaps.md) 已从「缺口清单」升级为**可决策页**：五态推导表（逐态标 spec 有据 / 推断）、每处缺口的具体改法与代价、两条 ADR 护栏（**不得给 `status` 加 `SOLD_OUT`**，ADR-0003:13；**`allocation` 不得无条件 required**，ADR-0004）、共享逻辑过期缓存导致售罄数字滞后约 2 秒、以及新增错误码时 `ErrorCodeContractTest` 的 blocking 耦合。同日新增 [issue-3-review](issue-3-review.md)。**两页都只读复核产出，没有改契约、没有改 issue。**
 
+## 阶段 2 第一轮集成的未决与缺口（2026-12-11，集成分支 `feat/stage2-identity-trade`）
+
+六张票 #120 / #118 / #119 / #121 / #123 / #122 已在集成分支完成并通过全量验证（单元 22、集成 102），**尚未合入 main**。以下是这一轮明确留下的口子，接手下一轮（抢购、订单、支付）前先读：
+
+- **管理端端点没有鉴权。** #119 明确把管理端鉴权推迟到阶段 2 单独决定；`/admin/campaigns` 的创建、配额、回流、统计现在任何人可调。契约里这四个 operation 都声明 403，代码永不返回 403。**这是 owner 要先拍板的缺口，不是实现遗漏。**
+- **CSRF 写请求头未执行。** ADR-0008 要求写请求带 `X-Requested-With`，目前只配了 `SameSite=Lax` 与 HttpOnly；没有校验 filter，回调白名单也无从谈起。
+- **`ADDRESS_IN_USE` 永不可达。** 删除地址不检查未支付订单引用；订单表还不存在。契约里的 409 要等订单票补。
+- **同一商品多场 FLASH 被明确拒绝。** `t_unit` 唯一索引是 `(product_id, collectible_number)`，编号按商品唯一；第二场现在返回 400 `BAD_REQUEST`（不是静默 500），但还不支持一场一段编号区间。多场如何分编号需要单独设计票。
+- **`remainingCampaignLimit` 是存根。** 已登录恒返回 `campaignLimit`，`cooldownUntil` 恒 null。抢购（claim）与冷却票落地时必须换成按实名累计，否则限购口径全错。
+- **契约与实现的小出入。** `CampaignInput.startAt` 契约未标 required，代码 `@NotNull` 且缺了会 NPE；`reserve`、`stats`、`repool` 的 404/400 未在契约声明。改契约要 owner 确认。
+- **地址上限 10 条有并发窗口。** 先 count 后 insert，无数据库约束兜底。
+- **RocketMQ 消费者启动失败改为容错 + 10 秒重连。** #123 引入启动即订阅后，无 Broker 的测试上下文会被拖垮；现行语义是「应用能起、日志报错、Broker 恢复后自动接上」，不是 fail-fast。
+
 ## 已结
 
 - **2026-12-07（`main` = `c301422`）**：**PR #110 已合并**（squash，2026-12-07T13:19:46Z，merge commit `c3014228`），`feat(catalog): 后端实现商品全库搜索、分类主体与编辑商品 (#86)`。关闭 `#86`（2026-12-07T13:19:47Z）；阶段 2 catalog 后端进 `main`，含 Flyway V2、商品全库搜索、分类/原型、管理端 CRUD 与 Testcontainers。上条 `bfeed80` 所记 `web/src/mocks/handlers.ts` 拆分「票尚未开」已 `superseded`——该票已开为 **#109**（2026-12-07T12:14:18Z，`ready-for-agent` + `enhancement`）。
