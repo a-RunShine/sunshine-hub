@@ -127,6 +127,14 @@
 
   **2026-11-17 复核**：#27 与 #29 **都仍 OPEN**，**#27 blocked by #29 的依赖关系保留**。#27 来源：[issue #27](https://github.com/a-RunShine/sunshine-hub/issues/27)。
 
+  **2026-12-11 结论：不做，已关闭为 `wontfix`。** 机器自动扫 issue 正文这件事整体放弃，理由三条：
+
+  1. 当初举的触发实例（#7 第 50 行含「实名、大区」）11-28 已改完，之后没再犯。
+  2. 人工那条仍在兜底：改 issue 正文必须把改前改后贴进 PR 正文的 Evidence 段，评审能看见，见 [workflow](workflow.md)。#27 当时也承认这是落地前唯一有效的办法。
+  3. 只为 #2、#7 两篇正文维护一套 `gh` API 抓取、token、分页与定时任务，代价大于收益；`scripts/check-glossary.sh` 只扫仓库文件是有意边界，扫出来还大多是误报。
+
+  之后再有人提「机器扫 issue 正文」，先看这一条，不要再开票。仓库内术语检查归 #29 那条线，不受影响。
+
   **#29 范围被新评论扩展（2026-11-17T02:23:43Z，[评论 6936038788](https://github.com/a-RunShine/sunshine-hub/issues/29#issuecomment-6936038788)）**：
 
   - 术语扫描现在会扫到 `docs/wiki/`（PR #26 已合），而 **wiki 与 ADR 墓碑必然提到被删的概念**——那是历史记录，不是漏改。main CI 日志实测命中：`docs/wiki/workflow.md:10`、`decisions-2026-11-16.md:30`、`issue-3-review.md:66`、`open-loops.md:76`。
