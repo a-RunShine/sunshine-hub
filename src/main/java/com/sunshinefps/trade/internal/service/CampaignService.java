@@ -101,6 +101,94 @@ public class CampaignService {
         return toDetail(entity, loadAllocation(entity.getId()), accountId);
     }
 
+    @Transactional
+    public AllocationView setAllocation(long campaignId, int total) {
+        CampaignEntity campaign = requireFlash(campaignId);
+        var limit = catalogFacade.limitOf(campaign.getProductId());
+        if (limit.isEmpty() || limit.get().totalLimit() == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "限时抢购的商品必须有配额上限");
+        }
+        if (total > limit.get().totalLimit()) {
+            throw new BizException(ErrorCode.QUOTA_EXCEEDED);
+        }
+        AllocationEntity current = loadAllocation(campaignId);
+        if (current == null) {
+            var created = new AllocationEntity();
+            created.setCampaignId(campaignId);
+            created.setTotal(total);
+            created.setAvailable(total);
+            created.setOccupied(0);
+            created.setPendingRepool(0);
+            created.setSold(0);
+            created.setVersion(0);
+            allocationMapper.insert(created);
+            return toView(created);
+        }
+        if (current.getOccupied() != 0
+                || current.getPendingRepool() != 0
+                || current.getSold() != 0) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "配额已有流转，活动开始后不能再改");
+        }
+        var next = new AllocationEntity();
+        next.setTotal(total);
+        next.setAvailable(total);
+        next.setOccupied(0);
+        next.setPendingRepool(0);
+        next.setSold(0);
+        next.setVersion(current.getVersion() + 1);
+        int rows =
+                allocationMapper.update(
+                        next,
+                        Wrappers.<AllocationEntity>lambdaUpdate()
+                                .eq(AllocationEntity::getCampaignId, campaignId)
+                                .eq(AllocationEntity::getVersion, current.getVersion()));
+        if (rows == 0) {
+            throw new BizException(ErrorCode.INTERNAL_ERROR, "配额并发修改，请重试");
+        }
+        return toView(next);
+    }
+
+    public AllocationView stats(long campaignId) {
+        requireFlash(campaignId);
+        return toView(loadAllocation(campaignId));
+    }
+
+    public int repool(long campaignId) {
+        requireFlash(campaignId);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            AllocationEntity current = loadAllocation(campaignId);
+            int pending = current == null ? 0 : zeroOf(current.getPendingRepool());
+            if (pending == 0) {
+                return 0;
+            }
+            var next = new AllocationEntity();
+            next.setAvailable(zeroOf(current.getAvailable()) + pending);
+            next.setPendingRepool(0);
+            next.setVersion(current.getVersion() + 1);
+            int rows =
+                    allocationMapper.update(
+                            next,
+                            Wrappers.<AllocationEntity>lambdaUpdate()
+                                    .eq(AllocationEntity::getCampaignId, campaignId)
+                                    .eq(AllocationEntity::getVersion, current.getVersion()));
+            if (rows == 1) {
+                return pending;
+            }
+        }
+        throw new BizException(ErrorCode.INTERNAL_ERROR, "回流并发冲突，请重试");
+    }
+
+    private CampaignEntity requireFlash(long campaignId) {
+        CampaignEntity campaign = campaignMapper.selectById(campaignId);
+        if (campaign == null) {
+            throw new BizException(ErrorCode.CAMPAIGN_NOT_FOUND);
+        }
+        if (campaign.getType() != CampaignType.FLASH) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "只有闪购场需要配额");
+        }
+        return campaign;
+    }
+
     public UpcomingResponse upcoming() {
         LocalDateTime nowLocal = LocalDateTime.now(ZoneOffset.UTC);
         OffsetDateTime now = toOffset(nowLocal);
