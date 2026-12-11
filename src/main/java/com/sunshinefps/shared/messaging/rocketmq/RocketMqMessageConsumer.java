@@ -73,7 +73,11 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
     @Override
     public synchronized void start() {
         lifecycleStarted = true;
-        startConsumer(false);
+        try {
+            startConsumer(false);
+        } catch (RuntimeException e) {
+            log.error("启动消息消费者失败，稍后订阅时重试", e);
+        }
     }
 
     @Override

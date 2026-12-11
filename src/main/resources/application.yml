@@ -29,6 +29,9 @@ sunshine:
       namesrv-address: localhost:39876
       producer-group: sunshine-fps-producer
       consumer-group: sunshine-fps-consumer
+  cache:
+    product-detail-logical-ttl: 5m
+    campaign-detail-logical-ttl: 10s
 
 mybatis-plus:
   configuration:

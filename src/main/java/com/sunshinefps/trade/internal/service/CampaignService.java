@@ -4,6 +4,11 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.sunshinefps.catalog.CatalogFacade;
 import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
+import com.sunshinefps.shared.cache.CacheProperties;
+import com.sunshinefps.shared.cache.EvictRetryPayload;
+import com.sunshinefps.shared.cache.LogicalExpireCache;
+import com.sunshinefps.shared.messaging.MessagePublisher;
+import com.sunshinefps.shared.messaging.MessageRoute;
 import com.sunshinefps.trade.domain.CampaignStatus;
 import com.sunshinefps.trade.domain.CampaignType;
 import com.sunshinefps.trade.internal.persistence.AllocationEntity;
@@ -17,15 +22,22 @@ import com.sunshinefps.trade.internal.web.dto.CampaignSummaryResponse;
 import com.sunshinefps.trade.internal.web.dto.FlashCampaignDetailResponse;
 import com.sunshinefps.trade.internal.web.dto.SimpleCampaignDetailResponse;
 import com.sunshinefps.trade.internal.web.dto.UpcomingResponse;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class CampaignService {
+
+    private static final Logger log = LoggerFactory.getLogger(CampaignService.class);
 
     private final CampaignMapper campaignMapper;
 
@@ -33,13 +45,25 @@ public class CampaignService {
 
     private final CatalogFacade catalogFacade;
 
+    private final LogicalExpireCache cache;
+
+    private final CacheProperties cacheProperties;
+
+    private final MessagePublisher publisher;
+
     public CampaignService(
             CampaignMapper campaignMapper,
             AllocationMapper allocationMapper,
-            CatalogFacade catalogFacade) {
+            CatalogFacade catalogFacade,
+            LogicalExpireCache cache,
+            CacheProperties cacheProperties,
+            MessagePublisher publisher) {
         this.campaignMapper = campaignMapper;
         this.allocationMapper = allocationMapper;
         this.catalogFacade = catalogFacade;
+        this.cache = cache;
+        this.cacheProperties = cacheProperties;
+        this.publisher = publisher;
     }
 
     @Transactional
@@ -90,15 +114,19 @@ public class CampaignService {
             allocation.setVersion(0);
             allocationMapper.insert(allocation);
         }
-        return toDetail(entity, loadAllocation(entity.getId()), Optional.empty());
+        evictAfterCommit("campaign:detail:" + entity.getId());
+        return toDetail(snapshotOf(entity), Optional.empty());
     }
 
     public CampaignDetailResponse detail(long campaignId, Optional<Long> accountId) {
-        CampaignEntity entity = campaignMapper.selectById(campaignId);
-        if (entity == null) {
-            throw new BizException(ErrorCode.CAMPAIGN_NOT_FOUND);
-        }
-        return toDetail(entity, loadAllocation(entity.getId()), accountId);
+        CampaignSnapshot snapshot =
+                cache.getWithoutNullMarker(
+                                "campaign:detail:" + campaignId,
+                                CampaignSnapshot.class,
+                                () -> loadSnapshot(campaignId),
+                                cacheProperties.getCampaignDetailLogicalTtl())
+                        .orElseThrow(() -> new BizException(ErrorCode.CAMPAIGN_NOT_FOUND));
+        return toDetail(snapshot, accountId);
     }
 
     public UpcomingResponse upcoming() {
@@ -134,42 +162,96 @@ public class CampaignService {
                         .eq(AllocationEntity::getCampaignId, campaignId));
     }
 
+    private Optional<CampaignSnapshot> loadSnapshot(long campaignId) {
+        CampaignEntity entity = campaignMapper.selectById(campaignId);
+        if (entity == null) {
+            return Optional.empty();
+        }
+        return Optional.of(snapshotOf(entity));
+    }
+
+    private CampaignSnapshot snapshotOf(CampaignEntity entity) {
+        return new CampaignSnapshot(
+                entity.getId(),
+                entity.getName(),
+                entity.getType(),
+                entity.getProductId(),
+                toOffset(entity.getStartAt()),
+                entity.getEndAt() == null ? null : toOffset(entity.getEndAt()),
+                toView(loadAllocation(entity.getId())),
+                entity.getCampaignLimit(),
+                entity.getDiscountPrice());
+    }
+
+    private void evictAfterCommit(String key) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            evictNow(key);
+                        }
+                    });
+        } else {
+            evictNow(key);
+        }
+    }
+
+    private void evictNow(String key) {
+        try {
+            cache.evict(key);
+        } catch (RuntimeException e) {
+            log.warn("删除场次缓存失败，投递补偿：key={}", key, e);
+            try {
+                publisher.publishLater(
+                        MessageRoute.EVICT_RETRY,
+                        key,
+                        new EvictRetryPayload(key, 1),
+                        Instant.now().plusSeconds(1));
+            } catch (RuntimeException publishFailure) {
+                log.warn("投递删除补偿失败，等待物理过期兜底：key={}", key, publishFailure);
+            }
+        }
+    }
+
     private static CampaignDetailResponse toDetail(
-            CampaignEntity entity, AllocationEntity allocation, Optional<Long> accountId) {
+            CampaignSnapshot snapshot, Optional<Long> accountId) {
         LocalDateTime nowLocal = LocalDateTime.now(ZoneOffset.UTC);
         OffsetDateTime now = toOffset(nowLocal);
-        CampaignStatus status = statusOf(entity.getStartAt(), entity.getEndAt(), nowLocal);
-        OffsetDateTime startAt = toOffset(entity.getStartAt());
-        OffsetDateTime endAt = entity.getEndAt() == null ? null : toOffset(entity.getEndAt());
+        CampaignStatus status =
+                statusOf(
+                        snapshot.startAt().toLocalDateTime(),
+                        snapshot.endAt() == null ? null : snapshot.endAt().toLocalDateTime(),
+                        nowLocal);
         Boolean reserved = accountId.map(id -> false).orElse(null);
-        switch (entity.getType()) {
+        switch (snapshot.type()) {
             case FLASH -> {
                 return new FlashCampaignDetailResponse(
-                        entity.getId(),
-                        entity.getName(),
-                        entity.getType(),
-                        entity.getProductId(),
-                        startAt,
-                        endAt,
+                        snapshot.id(),
+                        snapshot.name(),
+                        snapshot.type(),
+                        snapshot.productId(),
+                        snapshot.startAt(),
+                        snapshot.endAt(),
                         status,
                         now,
-                        toView(allocation),
-                        entity.getCampaignLimit(),
-                        accountId.map(id -> entity.getCampaignLimit()).orElse(null),
+                        snapshot.allocation(),
+                        snapshot.campaignLimit(),
+                        accountId.map(id -> snapshot.campaignLimit()).orElse(null),
                         null,
                         reserved);
             }
             case NORMAL, DISCOUNT -> {
                 return new SimpleCampaignDetailResponse(
-                        entity.getId(),
-                        entity.getName(),
-                        entity.getType(),
-                        entity.getProductId(),
-                        startAt,
-                        endAt,
+                        snapshot.id(),
+                        snapshot.name(),
+                        snapshot.type(),
+                        snapshot.productId(),
+                        snapshot.startAt(),
+                        snapshot.endAt(),
                         status,
                         now,
-                        entity.getDiscountPrice(),
+                        snapshot.discountPrice(),
                         reserved);
             }
             default -> throw new IllegalStateException("未知的场次类型");
