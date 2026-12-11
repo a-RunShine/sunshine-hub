@@ -6,10 +6,13 @@ import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
 import com.sunshinefps.trade.domain.CampaignStatus;
 import com.sunshinefps.trade.domain.CampaignType;
+import com.sunshinefps.trade.domain.UnitStatus;
 import com.sunshinefps.trade.internal.persistence.AllocationEntity;
 import com.sunshinefps.trade.internal.persistence.AllocationMapper;
 import com.sunshinefps.trade.internal.persistence.CampaignEntity;
 import com.sunshinefps.trade.internal.persistence.CampaignMapper;
+import com.sunshinefps.trade.internal.persistence.UnitEntity;
+import com.sunshinefps.trade.internal.persistence.UnitMapper;
 import com.sunshinefps.trade.internal.web.dto.AllocationView;
 import com.sunshinefps.trade.internal.web.dto.CampaignDetailResponse;
 import com.sunshinefps.trade.internal.web.dto.CampaignInput;
@@ -20,7 +23,12 @@ import com.sunshinefps.trade.internal.web.dto.UpcomingResponse;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.redis.core.RedisOperations;
+import org.springframework.data.redis.core.SessionCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,14 +39,26 @@ public class CampaignService {
 
     private final AllocationMapper allocationMapper;
 
+    private final UnitMapper unitMapper;
+
+    private final ReserveService reserveService;
+
+    private final StringRedisTemplate stringRedisTemplate;
+
     private final CatalogFacade catalogFacade;
 
     public CampaignService(
             CampaignMapper campaignMapper,
             AllocationMapper allocationMapper,
+            UnitMapper unitMapper,
+            ReserveService reserveService,
+            StringRedisTemplate stringRedisTemplate,
             CatalogFacade catalogFacade) {
         this.campaignMapper = campaignMapper;
         this.allocationMapper = allocationMapper;
+        this.unitMapper = unitMapper;
+        this.reserveService = reserveService;
+        this.stringRedisTemplate = stringRedisTemplate;
         this.catalogFacade = catalogFacade;
     }
 
@@ -104,12 +124,19 @@ public class CampaignService {
     @Transactional
     public AllocationView setAllocation(long campaignId, int total) {
         CampaignEntity campaign = requireFlash(campaignId);
+        if (total > 9999) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "配额超过编号上限");
+        }
         var limit = catalogFacade.limitOf(campaign.getProductId());
         if (limit.isEmpty() || limit.get().totalLimit() == null) {
             throw new BizException(ErrorCode.BAD_REQUEST, "限时抢购的商品必须有配额上限");
         }
         if (total > limit.get().totalLimit()) {
             throw new BizException(ErrorCode.QUOTA_EXCEEDED);
+        }
+        long unitCount = countUnits(campaignId);
+        if (unitCount > 0 && unitCount != total) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "活动已初始化，配额不能再改");
         }
         AllocationEntity current = loadAllocation(campaignId);
         if (current == null) {
@@ -122,7 +149,13 @@ public class CampaignService {
             created.setSold(0);
             created.setVersion(0);
             allocationMapper.insert(created);
+            if (unitCount == 0) {
+                initUnitPool(campaignId, campaign.getProductId(), total);
+            }
             return toView(created);
+        }
+        if (current.getTotal() != null && current.getTotal() == total && unitCount == total) {
+            return toView(current);
         }
         if (current.getOccupied() != 0
                 || current.getPendingRepool() != 0
@@ -144,6 +177,9 @@ public class CampaignService {
                                 .eq(AllocationEntity::getVersion, current.getVersion()));
         if (rows == 0) {
             throw new BizException(ErrorCode.INTERNAL_ERROR, "配额并发修改，请重试");
+        }
+        if (unitCount == 0) {
+            initUnitPool(campaignId, campaign.getProductId(), total);
         }
         return toView(next);
     }
@@ -222,14 +258,58 @@ public class CampaignService {
                         .eq(AllocationEntity::getCampaignId, campaignId));
     }
 
-    private static CampaignDetailResponse toDetail(
+    private long countUnits(long campaignId) {
+        return unitMapper.selectCount(
+                Wrappers.<UnitEntity>lambdaQuery().eq(UnitEntity::getCampaignId, campaignId));
+    }
+
+    private void initUnitPool(long campaignId, long productId, int total) {
+        List<UnitEntity> units = new ArrayList<>(total);
+        for (int i = 1; i <= total; i++) {
+            var unit = new UnitEntity();
+            unit.setProductId(productId);
+            unit.setCollectibleNumber(String.format("%04d", i));
+            unit.setStatus(UnitStatus.AVAILABLE);
+            unit.setCampaignId(campaignId);
+            unit.setVersion(0);
+            units.add(unit);
+        }
+        for (var unit : units) {
+            unitMapper.insert(unit);
+        }
+        String stockKey = "alloc:stock:" + campaignId;
+        String poolKey = "alloc:pool:" + campaignId;
+        List<String> members =
+                units.stream()
+                        .map(unit -> unit.getId() + ":" + unit.getCollectibleNumber())
+                        .toList();
+        stringRedisTemplate.execute(
+                new SessionCallback<List<Object>>() {
+                    @Override
+                    @SuppressWarnings({"rawtypes", "unchecked"})
+                    public List<Object> execute(RedisOperations operations) {
+                        operations.multi();
+                        operations.opsForValue().set(stockKey, String.valueOf(total));
+                        operations.opsForList().rightPushAll(poolKey, members);
+                        return operations.exec();
+                    }
+                });
+        String stock = stringRedisTemplate.opsForValue().get(stockKey);
+        Long poolSize = stringRedisTemplate.opsForList().size(poolKey);
+        if (!String.valueOf(total).equals(stock) || poolSize == null || poolSize != total) {
+            stringRedisTemplate.delete(List.of(stockKey, poolKey));
+            throw new BizException(ErrorCode.UNIT_POOL_INCONSISTENT);
+        }
+    }
+
+    private CampaignDetailResponse toDetail(
             CampaignEntity entity, AllocationEntity allocation, Optional<Long> accountId) {
         LocalDateTime nowLocal = LocalDateTime.now(ZoneOffset.UTC);
         OffsetDateTime now = toOffset(nowLocal);
         CampaignStatus status = statusOf(entity.getStartAt(), entity.getEndAt(), nowLocal);
         OffsetDateTime startAt = toOffset(entity.getStartAt());
         OffsetDateTime endAt = entity.getEndAt() == null ? null : toOffset(entity.getEndAt());
-        Boolean reserved = accountId.map(id -> false).orElse(null);
+        Boolean reserved = accountId.map(id -> readReserved(entity.getId(), id)).orElse(null);
         switch (entity.getType()) {
             case FLASH -> {
                 return new FlashCampaignDetailResponse(
@@ -261,6 +341,14 @@ public class CampaignService {
                         reserved);
             }
             default -> throw new IllegalStateException("未知的场次类型");
+        }
+    }
+
+    private boolean readReserved(long campaignId, long accountId) {
+        try {
+            return reserveService.exists(campaignId, accountId);
+        } catch (Exception e) {
+            return false;
         }
     }
 
