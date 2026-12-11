@@ -12,6 +12,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -39,6 +42,8 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
 
     private boolean lifecycleStarted;
 
+    private ScheduledExecutorService reconnect;
+
     private Set<String> subscribedTopics = Set.of();
 
     RocketMqMessageConsumer(RocketMqProperties properties, ObjectMapper objectMapper) {
@@ -63,7 +68,12 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
                 return;
             }
             if (consumer == null) {
-                startConsumer(false);
+                try {
+                    startConsumer(false);
+                } catch (RuntimeException e) {
+                    log.error("启动消息消费者失败，稍后重试", e);
+                    scheduleReconnect();
+                }
             } else if (newRoute) {
                 restartConsumer(!subscribedTopics.contains(route.topic()));
             }
@@ -73,12 +83,21 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
     @Override
     public synchronized void start() {
         lifecycleStarted = true;
-        startConsumer(false);
+        try {
+            startConsumer(false);
+        } catch (RuntimeException e) {
+            log.error("启动消息消费者失败，稍后重试", e);
+            scheduleReconnect();
+        }
     }
 
     @Override
     public synchronized void stop() {
         lifecycleStarted = false;
+        if (reconnect != null) {
+            reconnect.shutdownNow();
+            reconnect = null;
+        }
         if (consumer != null) {
             consumer.shutdown();
             consumer = null;
@@ -89,6 +108,32 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
     @Override
     public synchronized boolean isRunning() {
         return consumer != null;
+    }
+
+    private void scheduleReconnect() {
+        if (reconnect != null) {
+            return;
+        }
+        reconnect =
+                Executors.newSingleThreadScheduledExecutor(
+                        task -> {
+                            Thread thread = new Thread(task, "rocketmq-consumer-reconnect");
+                            thread.setDaemon(true);
+                            return thread;
+                        });
+        reconnect.scheduleWithFixedDelay(this::retryStart, 10, 10, TimeUnit.SECONDS);
+    }
+
+    private synchronized void retryStart() {
+        if (!lifecycleStarted || consumer != null || subscriptions.isEmpty()) {
+            return;
+        }
+        try {
+            startConsumer(false);
+            log.info("消息消费者已重新连接");
+        } catch (RuntimeException e) {
+            log.warn("消息消费者重新连接失败，继续重试", e);
+        }
     }
 
     private void startConsumer(boolean fromFirstOffset) {
