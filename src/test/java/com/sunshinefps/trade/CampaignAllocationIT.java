@@ -103,19 +103,23 @@ class CampaignAllocationIT extends AbstractSessionIT {
     }
 
     @Test
-    void 计数全零允许重设且有占用后拒绝重设() throws Exception {
+    void 同配额重复设置幂等且初始化后改配额拒绝() throws Exception {
         long campaignId = flashCampaign(100);
         putAllocation(campaignId, 80).andExpect(status().isOk());
 
-        putAllocation(campaignId, 60)
+        putAllocation(campaignId, 80)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(60))
-                .andExpect(jsonPath("$.available").value(60));
+                .andExpect(jsonPath("$.total").value(80))
+                .andExpect(jsonPath("$.available").value(80));
+
+        putAllocation(campaignId, 70)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
 
         jdbcTemplate.update(
                 "UPDATE t_allocation SET occupied = 1 WHERE campaign_id = ?", campaignId);
 
-        putAllocation(campaignId, 70)
+        putAllocation(campaignId, 60)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
