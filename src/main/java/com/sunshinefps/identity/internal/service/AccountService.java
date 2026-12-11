@@ -8,6 +8,11 @@ import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
+import java.util.HexFormat;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -78,6 +83,25 @@ public class AccountService {
         return toMe(requireAccount(request.getSession(false)));
     }
 
+    public long requireAccountId(HttpServletRequest request) {
+        return requireAccount(request.getSession(false)).getId();
+    }
+
+    @Transactional
+    public MeResponse submitRealName(String realName, String idNumber, HttpServletRequest request) {
+        var entity = requireAccount(request.getSession(false));
+        if (entity.getIdNumberHash() != null) {
+            throw new BizException(ErrorCode.REAL_NAME_ALREADY_SET);
+        }
+        String normalized = normalizeIdNumber(idNumber);
+        entity.setRealName(realName.trim());
+        entity.setIdNumberHash(sha256Hex(normalized));
+        entity.setIdNumberTail(normalized.substring(normalized.length() - 4));
+        entity.setRealNameVerifiedAt(LocalDateTime.now());
+        accountMapper.updateById(entity);
+        return toMe(entity);
+    }
+
     @Transactional
     public void changePassword(
             String currentPassword, String newPassword, HttpServletRequest request) {
@@ -132,6 +156,30 @@ public class AccountService {
     }
 
     private static MeResponse toMe(AccountEntity entity) {
-        return new MeResponse(entity.getId(), entity.getUsername(), false, null, null);
+        return new MeResponse(
+                entity.getId(),
+                entity.getUsername(),
+                entity.getIdNumberHash() != null,
+                entity.getRealName(),
+                entity.getIdNumberTail());
+    }
+
+    static String normalizeIdNumber(String raw) {
+        String compact = raw.replaceAll("\\s+", "");
+        if (compact.endsWith("x")) {
+            return compact.substring(0, compact.length() - 1) + "X";
+        }
+        return compact;
+    }
+
+    static String sha256Hex(String input) {
+        try {
+            byte[] bytes =
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(bytes);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

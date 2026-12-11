@@ -17,6 +17,14 @@ public class AccountEntity {
 
     private String passwordHash;
 
+    private String realName;
+
+    private String idNumberHash;
+
+    private String idNumberTail;
+
+    private LocalDateTime realNameVerifiedAt;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
