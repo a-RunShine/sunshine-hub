@@ -17,6 +17,8 @@ spring:
   session:
     store-type: redis
     timeout: 30m
+    redis:
+      repository-type: indexed
 
   flyway:
     enabled: true
@@ -38,6 +40,11 @@ mybatis-plus:
 server:
   port: 8080
   shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        same-site: lax
+        http-only: true
 
 logging:
   level:
