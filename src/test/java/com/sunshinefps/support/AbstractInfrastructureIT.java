@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-@SpringBootTest(properties = "spring.session.store-type=none")
+@SpringBootTest
 @Import({MySqlTestConfig.class, RedisTestConfig.class})
 public abstract class AbstractInfrastructureIT {
 

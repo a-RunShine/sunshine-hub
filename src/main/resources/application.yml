@@ -15,7 +15,6 @@ spring:
       port: 36379
 
   session:
-    store-type: redis
     timeout: 30m
     redis:
       repository-type: indexed
