@@ -55,7 +55,7 @@ public class ReserveService {
         try {
             reserveMapper.insert(entity);
         } catch (DuplicateKeyException e) {
-            // 并发重复预约与已预约同义，按幂等成功处理。
+            return;
         }
     }
 
