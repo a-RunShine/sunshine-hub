@@ -9,6 +9,7 @@ import com.sunshinefps.identity.internal.web.dto.AddressResponse;
 import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +53,7 @@ public class AddressService {
         entity.setAccountId(accountId);
         applyInput(entity, input);
         entity.setIsDefault(count == 0);
-        entity.setCreatedAt(LocalDateTime.now());
+        entity.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         entity.setUpdatedAt(entity.getCreatedAt());
         addressMapper.insert(entity);
         return toResponse(entity);
@@ -62,7 +63,7 @@ public class AddressService {
     public AddressResponse update(long accountId, long id, AddressInput input) {
         var entity = requireOwned(accountId, id);
         applyInput(entity, input);
-        entity.setUpdatedAt(LocalDateTime.now());
+        entity.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         addressMapper.updateById(entity);
         return toResponse(entity);
     }
@@ -83,7 +84,7 @@ public class AddressService {
                                 .last("limit 1"));
         if (next != null) {
             next.setIsDefault(true);
-            next.setUpdatedAt(LocalDateTime.now());
+            next.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
             addressMapper.updateById(next);
         }
     }
@@ -97,7 +98,7 @@ public class AddressService {
                         .eq(AddressEntity::getAccountId, accountId)
                         .set(AddressEntity::getIsDefault, false));
         entity.setIsDefault(true);
-        entity.setUpdatedAt(LocalDateTime.now());
+        entity.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
         addressMapper.updateById(entity);
         return toResponse(entity);
     }

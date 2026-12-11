@@ -75,7 +75,12 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
                     scheduleReconnect();
                 }
             } else if (newRoute) {
-                restartConsumer(!subscribedTopics.contains(route.topic()));
+                try {
+                    restartConsumer(!subscribedTopics.contains(route.topic()));
+                } catch (RuntimeException e) {
+                    log.error("重新订阅消息失败，稍后重试", e);
+                    scheduleReconnect();
+                }
             }
         }
     }
@@ -131,6 +136,10 @@ final class RocketMqMessageConsumer implements MessageConsumer, SmartLifecycle {
         try {
             startConsumer(false);
             log.info("消息消费者已重新连接");
+            if (reconnect != null) {
+                reconnect.shutdown();
+                reconnect = null;
+            }
         } catch (RuntimeException e) {
             log.warn("消息消费者重新连接失败，继续重试", e);
         }

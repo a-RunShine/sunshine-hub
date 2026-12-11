@@ -239,6 +239,44 @@ class IdentityAuthIT extends AbstractSessionIT {
         getWithSession("/me", session).andExpect(status().isOk());
     }
 
+    @Test
+    void 登录成功后轮换会话标识防止会话固定() throws Exception {
+        var planted =
+                sessionOf(
+                        postJson(
+                                        "/auth/register",
+                                        Map.of(
+                                                "username",
+                                                "fixation_owner",
+                                                "password",
+                                                "s3cretPwd"))
+                                .andExpect(status().isCreated()));
+
+        postJson("/auth/register", Map.of("username", "fixation_victim", "password", "s3cretPwd"))
+                .andExpect(status().isCreated());
+
+        var rotated =
+                sessionOf(
+                        postJson(
+                                        "/auth/login",
+                                        Map.of(
+                                                "username",
+                                                "fixation_victim",
+                                                "password",
+                                                "s3cretPwd"),
+                                        planted)
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.username").value("fixation_victim")));
+        assertNotEquals(planted, rotated);
+
+        getWithSession("/me", planted)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        getWithSession("/me", rotated)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("fixation_victim"));
+    }
+
     private Cookie cookie(String session) {
         return new Cookie("SESSION", session);
     }

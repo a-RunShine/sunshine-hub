@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -97,7 +98,7 @@ public class AccountService {
         entity.setRealName(realName.trim());
         entity.setIdNumberHash(sha256Hex(normalized));
         entity.setIdNumberTail(normalized.substring(normalized.length() - 4));
-        entity.setRealNameVerifiedAt(LocalDateTime.now());
+        entity.setRealNameVerifiedAt(LocalDateTime.now(ZoneOffset.UTC));
         accountMapper.updateById(entity);
         return toMe(entity);
     }
@@ -138,7 +139,9 @@ public class AccountService {
     }
 
     private void bindSession(HttpServletRequest request, Long accountId) {
-        var session = request.getSession(true);
+        request.getSession(true);
+        request.changeSessionId();
+        var session = request.getSession(false);
         session.setAttribute(ACCOUNT_ID_ATTRIBUTE, accountId);
         session.setAttribute(
                 FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, principalOf(accountId));

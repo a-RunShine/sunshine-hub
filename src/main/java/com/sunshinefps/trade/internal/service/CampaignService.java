@@ -166,6 +166,9 @@ public class CampaignService {
         if (unitCount > 0 && unitCount != total) {
             throw new BizException(ErrorCode.BAD_REQUEST, "活动已初始化，配额不能再改");
         }
+        if (unitCount == 0 && countProductUnits(campaign.getProductId()) > 0) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "该商品已有编号池，不能再为另一场初始化");
+        }
         AllocationEntity current = loadAllocation(campaignId);
         if (current == null) {
             var created = new AllocationEntity();
@@ -292,6 +295,11 @@ public class CampaignService {
     private long countUnits(long campaignId) {
         return unitMapper.selectCount(
                 Wrappers.<UnitEntity>lambdaQuery().eq(UnitEntity::getCampaignId, campaignId));
+    }
+
+    private long countProductUnits(long productId) {
+        return unitMapper.selectCount(
+                Wrappers.<UnitEntity>lambdaQuery().eq(UnitEntity::getProductId, productId));
     }
 
     private void initUnitPool(long campaignId, long productId, int total) {
@@ -432,6 +440,7 @@ public class CampaignService {
         try {
             return reserveService.exists(campaignId, accountId);
         } catch (Exception e) {
+            log.warn("读取预约状态失败，按未预约处理：campaign={} account={}", campaignId, accountId, e);
             return false;
         }
     }

@@ -163,6 +163,21 @@ class UnitPoolIT extends AbstractSessionIT {
         return "alloc:pool:" + campaignId;
     }
 
+    @Test
+    void 同一商品第二场抢购拒绝重复生成编号池() throws Exception {
+        long productId = createProduct(100);
+        long first = createCampaign("第一场", "FLASH", productId);
+        putAllocation(first, 5).andExpect(status().isOk());
+
+        long second = createCampaign("第二场", "FLASH", productId);
+        putAllocation(second, 5)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        assertEquals(5, countUnits(first));
+        assertEquals(0, countUnits(second));
+    }
+
     private ResultActions putAllocation(long campaignId, int total) throws Exception {
         return mockMvc.perform(
                 put("/admin/campaigns/" + campaignId + "/allocation")
