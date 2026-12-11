@@ -23,11 +23,15 @@ import com.sunshinefps.catalog.internal.web.dto.SkuInput;
 import com.sunshinefps.catalog.internal.web.dto.SkuResponse;
 import com.sunshinefps.shared.BizException;
 import com.sunshinefps.shared.ErrorCode;
+import com.sunshinefps.shared.cache.CacheEvictor;
+import com.sunshinefps.shared.cache.CacheProperties;
+import com.sunshinefps.shared.cache.LogicalExpireCache;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,19 +51,31 @@ public class ProductService {
 
     private final ObjectMapper objectMapper;
 
+    private final LogicalExpireCache cache;
+
+    private final CacheProperties cacheProperties;
+
+    private final CacheEvictor evictor;
+
     public ProductService(
             ProductMapper productMapper,
             CategoryMapper categoryMapper,
             SubjectMapper subjectMapper,
             SkuMapper skuMapper,
             ProductSubjectMapper productSubjectMapper,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            LogicalExpireCache cache,
+            CacheProperties cacheProperties,
+            CacheEvictor evictor) {
         this.productMapper = productMapper;
         this.categoryMapper = categoryMapper;
         this.subjectMapper = subjectMapper;
         this.skuMapper = skuMapper;
         this.productSubjectMapper = productSubjectMapper;
         this.objectMapper = objectMapper;
+        this.cache = cache;
+        this.cacheProperties = cacheProperties;
+        this.evictor = evictor;
     }
 
     public ProductPageResponse search(ProductSearchCriteria criteria, int page, int size) {
@@ -130,7 +146,20 @@ public class ProductService {
     }
 
     public ProductDetailResponse detail(Long productId) {
-        return toDetail(requireProduct(productId));
+        return cache.get(
+                        "product:detail:" + productId,
+                        ProductDetailResponse.class,
+                        () -> loadDetail(productId),
+                        cacheProperties.getProductDetailLogicalTtl())
+                .orElseThrow(() -> new BizException(ErrorCode.PRODUCT_NOT_FOUND));
+    }
+
+    private Optional<ProductDetailResponse> loadDetail(Long productId) {
+        ProductEntity product = productMapper.selectById(productId);
+        if (product == null) {
+            return Optional.empty();
+        }
+        return Optional.of(toDetail(product));
     }
 
     @Transactional
@@ -146,6 +175,7 @@ public class ProductService {
         apply(entity, input);
         productMapper.insert(entity);
         linkSubjects(entity.getId(), subjectIds);
+        evictor.evictAfterCommit("product:detail:" + entity.getId());
         return toDetail(entity);
     }
 
@@ -165,6 +195,7 @@ public class ProductService {
                 Wrappers.<ProductSubjectEntity>lambdaQuery()
                         .eq(ProductSubjectEntity::getProductId, productId));
         linkSubjects(productId, subjectIds);
+        evictor.evictAfterCommit("product:detail:" + productId);
         return toDetail(entity);
     }
 
@@ -186,6 +217,7 @@ public class ProductService {
             skuMapper.insert(entity);
             responses.add(toSkuResponse(entity));
         }
+        evictor.evictAfterCommit("product:detail:" + productId);
         return responses;
     }
 

@@ -16,9 +16,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = "spring.session.store-type=none")
+@SpringBootTest
 @AutoConfigureMockMvc
-@Import(MySqlTestConfig.class)
+@Import({MySqlTestConfig.class, RedisTestConfig.class})
 @Transactional
 public abstract class AbstractCatalogIT {
 

@@ -15,8 +15,9 @@ spring:
       port: 36379
 
   session:
-    store-type: redis
     timeout: 30m
+    redis:
+      repository-type: indexed
 
   flyway:
     enabled: true
@@ -28,6 +29,9 @@ sunshine:
       namesrv-address: localhost:39876
       producer-group: sunshine-fps-producer
       consumer-group: sunshine-fps-consumer
+  cache:
+    product-detail-logical-ttl: 5m
+    campaign-detail-logical-ttl: 10s
 
 mybatis-plus:
   configuration:
@@ -38,6 +42,11 @@ mybatis-plus:
 server:
   port: 8080
   shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        same-site: lax
+        http-only: true
 
 logging:
   level:
