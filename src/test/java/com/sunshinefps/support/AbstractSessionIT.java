@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.session.redis.namespace=sunshine:session:test")
 @AutoConfigureMockMvc
 @Import({MySqlTestConfig.class, RedisTestConfig.class})
 public abstract class AbstractSessionIT {
