@@ -48,3 +48,4 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Product detail and checkout](./checkout-orders.md) covers product detail SKU selection, physical address selection, creating an order, and order list/detail with pay and cancel.
 - [Account access and settings](./account-access.md) covers logout, login, registration, session persistence, account settings, and change password.
 - [Addresses, inventory, and fulfillment](./addresses-fulfillments.md) covers address book CRUD/default, owned item library, fulfillment list/filter/sign, and refund requests.
+- [Flash campaigns](./campaign.md) covers `/campaigns/:campaignId` flash detail, reservation toggle, blocked claim states, non-flash error, unknown campaign, and Mock scenario switching.
