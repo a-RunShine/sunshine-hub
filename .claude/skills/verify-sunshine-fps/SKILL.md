@@ -132,6 +132,12 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs cleanup
 
 确认输出 `Stopped verification Chrome and Vite processes and removed .verify/run.`，并且 `.verify/evidence/` 里的证据文件仍在（`save`/`screenshot` 输出过路径即可核对）。不要用 `pkill`、按进程名杀进程或删整个 `.verify/` 目录。
 
+## 随机探索（Bombadil）
+
+需要随机探索页面、抓白屏、未捕获报错、坏路由或卡住的加载态时，改用 `.claude/skills/verify-sunshine-bombadil/SKILL.md`，一条命令是 `env -u NODE_ENV pnpm --dir web bombadil`。
+
+需要精确触发某个模拟失败场景（例如库存不足、地址上限）或复现固定操作路径时，仍用本技能的 `launch` / `drive` / `cleanup` 脚本。Bombadil 的细节以该技能为准。
+
 ## Helpers
 
 - `.claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs`：本技能唯一 helper，已设可执行权限，也可用 `node` 调用。支持 `launch`、`doctor`、`cleanup` 和浏览器命令 `open`、`click`、`fill`、`select`、`press`、`wait`、`text`、`url`、`eval`、`storage`、`snapshot`、`screenshot`、`close-browser`；`node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs --help` 打印完整用法。
