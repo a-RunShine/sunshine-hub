@@ -206,6 +206,9 @@ importers:
         specifier: ^5.0.2
         version: 5.1.0(@types/react@18.3.31)(react@18.3.1)
     devDependencies:
+      '@antithesishq/bombadil':
+        specifier: ^0.8.1
+        version: 0.8.1
       '@eslint/js':
         specifier: ^9.17.0
         version: 9.39.5
@@ -275,6 +278,10 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@antithesishq/bombadil@0.8.1':
+    resolution: {integrity: sha512-Te7Xa2VfQiZI93yY7trWh76xOzUQZRjOGRGxY38c2lHax0Z0blaf+PQO/0yAEUApv9rGSG0SJKv7rtRxsUVXQg==}
+    hasBin: true
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -2494,6 +2501,8 @@ snapshots:
   '@adobe/css-tools@4.5.0': {}
 
   '@alloc/quick-lru@5.3.0': {}
+
+  '@antithesishq/bombadil@0.8.1': {}
 
   '@babel/code-frame@7.29.7':
     dependencies:

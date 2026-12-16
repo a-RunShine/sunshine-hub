@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
+    "bombadil": "node scripts/run-bombadil.mjs",
     "ui:check": "node ../scripts/check-ui-primitives.mjs",
     "ui:sync": "node ../scripts/check-ui-primitives.mjs --update",
     "check": "pnpm exec tsc --noEmit && pnpm lint && pnpm ui:check && pnpm test && pnpm build",
@@ -28,6 +29,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.8.1",
     "@eslint/js": "^9.17.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",
