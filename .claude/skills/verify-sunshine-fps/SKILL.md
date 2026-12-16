@@ -47,7 +47,7 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs doctor
 - 记录的 Vite 进程仍存活；
 - 端口由该进程及其子进程监听（用 `lsof` 反查进程树，不是只看端口能通）；
 - `/` 返回应用外壳（含 `id="root"`），`/mockServiceWorker.js` 可访问，`/src/main.tsx` 含 `enableMocking`；
-- 当前提交短 SHA、`web/node_modules` 存在、父 shell `NODE_ENV` 不是 `production`；
+- 当前提交短 SHA、`web/node_modules` 存在；父 shell 的 `NODE_ENV` 只打印 `INFO`，不参与失败判定（`launch` 已为 Vite 子进程摘掉，验证实例不受影响）；
 - 若验证 Chrome 已启动，确认其进程存活。
 
 任一项失败会打印 `FAIL` 并以非 0 退出。先 `cleanup` 再重新 `launch`，不要带着失败实例继续驱动。
@@ -76,6 +76,9 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs click --sele
 node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs fill --label "用户名" --value "demo"
 node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs fill --role searchbox --name "搜索商品" --value "幽影"
 
+# 切换原生 <select>（触发 input/change；用于右下角 Mock 场景下拉框）
+node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs select --role combobox --name "选择假后端场景" --value "order-stock-insufficient"
+
 # 等待文本出现/消失或选择器出现，默认超时 8s
 node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs wait --text "共 1 件"
 node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs wait --selector '[aria-label="订单列表"]'
@@ -94,9 +97,9 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs screenshot -
 驱动规则与真实选择器见 `features/` 下的功能文件。要点：
 
 - 用角色（`button`、`link`、`searchbox`、`menuitem`、`heading`）、可访问名称（`aria-label`、按钮/链接文案、表单 label）和已有 `aria-label` 区域，不用坐标或 tab 顺序。
-- 表单控件都有稳定 id 和 label：`login-username`（用户名）、`login-password`（密码）、`register-username`、`register-password`、`register-confirm-password`、`address-receiver`（收货人）、`address-phone`（手机号）、`address-province`（省）、`address-city`（市）、`address-district`（区/县）、`address-detail`（详细地址）。搜索框用角色 `searchbox` + 名称 `搜索商品` 或 `过滤目录条目`。
+- 表单控件都有稳定 id 和 label：`login-username`（用户名）、`login-password`（密码）、`register-username`、`register-password`、`register-confirm-password`、`address-receiver`（收货人）、`address-phone`（手机号）、`address-province`（省）、`address-city`（市）、`address-district`（区/县）、`address-detail`（详细地址）。搜索框用角色 `searchbox` + 名称 `搜索商品` 或 `过滤目录条目`；下拉框用 `select`（例如 Mock 场景面板 `--role combobox --name "选择假后端场景" --value <scene-id>`）。
 - 目录筛选状态在 URL 查询参数 `?categoryId=&subjectId=&keyword=&limited=&page=` 里，切换筛选会重置 `page`。
-- 开发期右下角有「Mock 场景」面板（`select` 的标签是 `选择假后端场景`），切到 `claim-cooldown`、`order-stock-insufficient`、`address-limit-exceeded` 等场景可复现失败分支；默认 `happy`。
+- 开发期右下角有「Mock 场景」面板（`<select>` 的标签是 `选择假后端场景`），用 `select --role combobox --name "选择假后端场景" --value <场景 id>` 切换；默认 `happy`。场景只影响同一 SPA 会话里后续的 API 请求，任何整页 `open --path` 都会重置回 `happy`。可用 `order-stock-insufficient`（下单显示 `库存不足，暂时无法下单`）、`address-limit-exceeded`（保存地址显示 `最多保存 10 条收货地址`）等复现失败分支；种子场次 `/campaigns/1`–`4` 的 `立即抢购` 都处于禁用态，`claim-*` 场景不能仅靠种子界面点出抢购成功或失败提示。
 - 全新的 Chrome profile 里 MSW 默认把 `demo`（密码 `12345678`）当成当前登录账号。要验证未登录路径，先在首页点 `个人账户菜单` → `退出`，再访问受保护路由。
 - 完整路径和每条功能的可观察结果写在 `features/` 里，先读 `features/README.md`。
 
@@ -131,6 +134,6 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs cleanup
 
 ## Helpers
 
-- `.claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs`：本技能唯一 helper，已设可执行权限，也可用 `node` 调用。支持 `launch`、`doctor`、`cleanup` 和浏览器命令 `open`、`click`、`fill`、`press`、`wait`、`text`、`url`、`eval`、`storage`、`snapshot`、`screenshot`、`close-browser`；`node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs --help` 打印完整用法。
+- `.claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs`：本技能唯一 helper，已设可执行权限，也可用 `node` 调用。支持 `launch`、`doctor`、`cleanup` 和浏览器命令 `open`、`click`、`fill`、`select`、`press`、`wait`、`text`、`url`、`eval`、`storage`、`snapshot`、`screenshot`、`close-browser`；`node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs --help` 打印完整用法。
 - `.verify/run/`：运行期状态、Vite/Chrome 日志和一次性浏览器 profile，由 `cleanup` 删除。
 - `.verify/evidence/`：验证证据，由 `cleanup` 保留。

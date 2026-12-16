@@ -304,10 +304,8 @@ async function doctor() {
   })
   report(Boolean(head), 'repository revision', head)
   report(existsSync(path.join(repoRoot, 'web/node_modules')), 'web dependencies installed', 'web/node_modules')
-  report(
-    process.env.NODE_ENV !== 'production',
-    'parent shell NODE_ENV',
-    process.env.NODE_ENV || 'unset (launcher strips NODE_ENV for Vite)',
+  console.log(
+    `INFO parent shell NODE_ENV=${process.env.NODE_ENV || 'unset'} (ignored: launch strips NODE_ENV for Vite)`,
   )
   if (state.chromePid) {
     report(isAlive(state.chromePid), 'verification Chrome', `pid ${state.chromePid}, cdp ${state.cdpPort}`)
@@ -433,6 +431,11 @@ async function evaluate(cdp, expression) {
 
 const PAGE_HELPERS = `
   function __norm(value) { return (value || '').replace(/\\s+/g, ' ').trim() }
+  function __labelText(label) {
+    const clone = label.cloneNode(true)
+    for (const control of clone.querySelectorAll('input,textarea,select,button')) control.remove()
+    return __norm(clone.textContent || '')
+  }
   function __accName(el) {
     const aria = el.getAttribute('aria-label')
     if (aria) return __norm(aria)
@@ -441,9 +444,9 @@ const PAGE_HELPERS = `
       const text = labelledBy.split(/\\s+/).map((id) => document.getElementById(id)?.textContent || '').join(' ')
       if (__norm(text)) return __norm(text)
     }
-    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
       if (el.labels && el.labels.length) {
-        const labelText = [...el.labels].map((label) => label.textContent || '').join(' ')
+        const labelText = [...el.labels].map(__labelText).join(' ')
         return __norm(labelText)
       }
       const placeholder = el.getAttribute('placeholder')
@@ -588,6 +591,32 @@ async function browserCommand(command, flags) {
       const label = await evaluate(cdp, expression)
       await sleep(120)
       console.log(`FILLED ${label} = ${JSON.stringify(flags.value)}`)
+    } else if (command === 'select') {
+      if (flags.value === undefined) throw new Error('select requires --value')
+      let finder
+      if (flags.selector) finder = `document.querySelector(${JSON.stringify(flags.selector)})`
+      else if (flags.label) finder = `__findByLabel(${JSON.stringify(flags.label)})`
+      else if (flags.role && flags.name) finder = `__findByRole(${JSON.stringify(flags.role)}, ${JSON.stringify(flags.name)}, ${Boolean(flags.exact)})`
+      else throw new Error('select requires --selector, --label, or --role plus --name')
+      const value = String(flags.value)
+      const expression = `${PAGE_HELPERS}; (() => {
+        const el = ${finder}
+        if (!el) throw new Error('Form control not found')
+        if (el.tagName !== 'SELECT') throw new Error('Target is not a <select>: ' + el.tagName.toLowerCase())
+        const value = ${JSON.stringify(value)}
+        const option = [...el.options].find((item) => item.value === value)
+        if (!option) throw new Error('No option with value ' + JSON.stringify(value) + '; options: ' + [...el.options].map((item) => item.value).join(' | '))
+        el.scrollIntoView({block:'center'})
+        el.focus()
+        const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set
+        setter.call(el, value)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+        return el.tagName.toLowerCase() + ':' + (el.id || el.getAttribute('aria-label') || '') + ' = ' + el.value
+      })()`
+      const label = await evaluate(cdp, expression)
+      await sleep(160)
+      console.log(`SELECTED ${label}`)
     } else if (command === 'press') {
       if (!flags.key) throw new Error('press requires --key')
       const key = flags.key
@@ -725,7 +754,8 @@ Commands:
   click --role <role> --name <text>       Click visible element by ARIA role and accessible name
   click --selector <css>                  Click element by CSS selector
   click ... --within <text>               Restrict role/name click to smallest list item/region containing text
-  fill --label <label> --value <text>     Fill input by label (also --selector, --placeholder)
+  fill --label <label> --value <text>     Fill input by label (also --selector, --placeholder, --role + --name)
+  select --label <label> --value <value>  Choose an option in a <select> (also --selector, --role combobox --name)
   press --key Enter|Escape|Tab            Send a key to the focused element
   wait --text <text> | --selector <css>   Wait until text/selector appears (supports --not-text)
   text [--selector <css> | --body]        Print visible text of a region or body
