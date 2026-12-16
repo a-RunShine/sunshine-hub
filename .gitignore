@@ -26,3 +26,6 @@ dist/
 .env
 .env.local
 application-local.yml
+
+# 验证技能运行时与证据
+.verify/
