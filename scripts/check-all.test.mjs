@@ -59,6 +59,7 @@ test('check-all.sh 覆盖全量校验的每一步且前端用 env -u NODE_ENV', 
   assert.match(body, /@redocly\/cli@latest lint api\/openapi\.yaml/);
   assert.match(body, /node scripts\/check-doc-links\.mjs/);
   assert.match(body, /node scripts\/check-verify-docs\.mjs/);
+  assert.match(body, /node scripts\/check-wiki-refs\.mjs/);
   assert.match(body, /\.\/scripts\/test-check-glossary\.sh/);
   assert.match(body, /node --test scripts\/\*\.test\.mjs/);
   assert.match(body, /\.\/scripts\/check-glossary\.sh/);
@@ -184,6 +185,7 @@ test('pre-commit 跑快检、只在 web/ 有暂存改动且装了依赖时做前
   const body = readScript(PRE_COMMIT);
   assert.match(body, /node scripts\/check-doc-links\.mjs/);
   assert.match(body, /node scripts\/check-verify-docs\.mjs/);
+  assert.match(body, /node scripts\/check-wiki-refs\.mjs/);
   assert.match(body, /node scripts\/check-ui-primitives\.mjs/);
   assert.match(body, /git diff --cached --quiet -- web\//);
   assert.doesNotMatch(body, /git diff --cached --name-only/);

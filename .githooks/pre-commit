@@ -24,6 +24,7 @@ step() {
 
 step "文档链接与 wiki 孤儿页" node scripts/check-doc-links.mjs
 step "验证技能文档与源码一致" node scripts/check-verify-docs.mjs
+step "wiki 的文件行号引用" node scripts/check-wiki-refs.mjs
 step "shadcn 原语校验和" node scripts/check-ui-primitives.mjs
 
 if ! git diff --cached --quiet -- web/; then
