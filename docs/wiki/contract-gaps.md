@@ -107,9 +107,9 @@
 
 [ADR-0009](../adr/0009-real-name-at-purchase.md):3 明写「点『立即抢购』时如果还没实名，弹录入表单，**填完自动继续原来的抢购动作，不让用户重新点一次**」。按钮禁用掉，这条路径就断了。未登录同理——跳登录再回跳，`web/src/lib/redirect.ts:10` 的 `buildLoginUrl` 已经是为此写的。
 
-`Me.realNameVerified` 已在 required 里（`:1634`），`web/src/stores/auth.ts:57` 的 `needRealName()` 也已就位，**做可点拦截不需要改契约**。
+`Me.realNameVerified` 已在 required 里（`:1634`），`web/src/stores/auth.ts:42` 的 `needRealName()` 也已就位（旧号 `:57`，见下条更正），**做可点拦截不需要改契约**。
 
-> **2026-11-22 行号更正（Issue #84）**：上文引用的 `web/src/lib/redirect.ts:10` 与 `web/src/stores/auth.ts:57` 旧行号已 **superseded**；清理源码注释后，`buildLoginUrl` 现位于 `web/src/lib/redirect.ts:6-8`，`needRealName()` 现位于 `web/src/stores/auth.ts:42-45`。上文引用的 `ErrorCode.java` `c5b5508` 旧行号（`:24` / `:25` / `:29`）亦随之位移至 `CAMPAIGN_NOT_STARTED` `:17`、`CAMPAIGN_ENDED` `:18`、`ALREADY_PURCHASED` `:21`。
+> **2026-11-22 行号更正（Issue #84）**：上文引用的 `web/src/lib/redirect.ts`（旧 `:10`）与 `web/src/stores/auth.ts`（旧 `:57`）行号已 **superseded**；清理源码注释后，`buildLoginUrl` 现位于 `web/src/lib/redirect.ts:82`，`needRealName()` 现位于 `web/src/stores/auth.ts:42-45`（`buildLoginUrl` 后续又位移，2026-12-17 复核为 `:82`）。上文引用的 `ErrorCode.java` `c5b5508` 旧行号（`:24` / `:25` / `:29`）亦随之位移至 `CAMPAIGN_NOT_STARTED` `:21`、`CAMPAIGN_ENDED` `:22`、`ALREADY_PURCHASED` `:25`。
 
 「抢购中」的转圈是 in-flight 态，issue #7 第 58 行已把它与「按钮禁用态」并列单列，不占这五个名额。
 
@@ -271,11 +271,11 @@ spec 的缓存策略是逻辑过期 + 返回旧值：`campaign:detail:{campaignI
 
 ## 附带：MSW 造不出失败态
 
-**2026-11-16 复核**：`web/src/mocks/handlers.ts:109-119` 的 claim handler **无条件返回 201**。七个 handler 里没有任何一个返回 409 / 410 / 500。
+**2026-11-16 复核**：`web/src/mocks/handlers.ts`（旧行号 `:109-119`）的 claim handler **无条件返回 201**。七个 handler 里没有任何一个返回 409 / 410 / 500。
 
 所以即使契约补齐了，**当前 mock 也演示不了三种失败因**。这与 [open-loops](open-loops.md) 旧版记的「MSW handler 只有骨架用的几条」（已随 `#32` / PR #44 关闭）是同一件事的两面。
 
-> **2026-11-22 行号与状态更新（Issue #84）**：上文引用的 `web/src/mocks/handlers.ts:109-119` 旧行号及「无条件返回 201、七个 handler 造不出失败态」断言均已 **superseded**。后续实现已引入场景注册表（`web/src/mocks/scenarios.ts`），经 Issue #84 清理源码注释后，`POST /api/campaigns/:campaignId/claim` handler 现位于 `web/src/mocks/handlers.ts:651-663`，按请求头 `X-Mock-Scenario` 返回对应失败态（含 `409` / `410` / `500` 等），缺省仍回 `201`。
+> **2026-11-22 行号与状态更新（Issue #84）**：上文引用的 `web/src/mocks/handlers.ts`（旧行号 `:109-119`）及「无条件返回 201、七个 handler 造不出失败态」断言均已 **superseded**。后续实现已引入场景注册表（`web/src/mocks/scenarios.ts`），经 Issue #84 清理源码注释后，`POST /api/campaigns/:campaignId/claim` handler 曾位于 `web/src/mocks/handlers.ts`（旧行号 `:651-663`；2026-12-17 复核：handler 已拆到 `web/src/mocks/handlers/campaigns.ts:58-87`），按请求头 `X-Mock-Scenario` 返回对应失败态（含 `409` / `410` / `500` 等），缺省仍回 `201`。
 
 ## 结论
 

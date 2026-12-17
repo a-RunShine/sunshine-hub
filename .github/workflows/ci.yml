@@ -139,3 +139,6 @@ jobs:
       # check-doc-links、check-ui-primitives 等仓库护栏脚本的行为。
       - name: 仓库脚本回归测试
         run: node --test scripts/*.test.mjs
+
+      - name: 扫 wiki 的文件行号引用
+        run: node scripts/check-wiki-refs.mjs
