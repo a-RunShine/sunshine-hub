@@ -17,9 +17,10 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Enter the app with `open --path <route>` and act through visible controls.
 - Prefer ARIA roles and accessible names over CSS selectors or DOM position. Use CSS selectors only for existing `aria-label` regions such as `[aria-label="商品列表"]` and `section[aria-label="订单详情"]`.
 - Treat every command as literal. Keep quoted labels, route paths, and query-parameter names unchanged.
-- Use `wait --text` or `wait --selector` after actions that fetch mock data; do not use fixed sleeps.
+- Use `wait --text` or `wait --selector` after actions that fetch mock data; do not use fixed sleeps. `wait` times out after 8s by default (`--timeout <ms>`). Role/name matching is substring by default; `--exact` matches the full accessible name.
 - Use fresh Chrome profile per run for isolated `localStorage`; clean up with `cleanup` after every attempt.
 - Put evidence under `.verify/evidence/<feature-id>/`; never delete evidence during cleanup.
+- Form controls carry stable ids and labels: `login-username`, `login-password`, `register-username`, `register-password`, `register-confirm-password`, `address-receiver`, `address-phone`, `address-province`, `address-city`, `address-district`, `address-detail`. Prefer `fill --label`; use `--role` + `--name` for unlabeled controls such as the `搜索商品` and `过滤目录条目` searchboxes. Mock scenario ids live in `web/src/mocks/scenarios.ts`.
 
 ## Proof and skip reporting
 
