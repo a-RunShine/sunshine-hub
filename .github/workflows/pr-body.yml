@@ -9,16 +9,28 @@ jobs:
     name: PR 正文
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: read
     steps:
+      # 只检出 base 提交里的检查脚本，不执行 PR 自己带的那份，
+      # 避免 PR 改坏检查逻辑来绕过正文校验。
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
 
-      # 正文可能含反引号、引号或换行，先落到临时文件再交给脚本，不经 shell 插值。
+      # 正文通过只读 API 获取，经环境变量写临时文件，不经过 shell 插值。
       - name: 校验 PR 正文模板
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
+          if [ ! -f scripts/check-pr-body.mjs ]; then
+            echo "base 分支缺少 scripts/check-pr-body.mjs，无法校验 PR 正文；不会改用 PR 里的脚本。" >&2
+            exit 1
+          fi
           body=$(mktemp)
-          gh pr view "$PR_NUMBER" --json body --jq .body > "$body"
+          gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .body > "$body"
           node scripts/check-pr-body.mjs "$body"
