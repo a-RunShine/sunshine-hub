@@ -261,7 +261,7 @@ Spring Boot 3.5.3 起默认带的 Surefire 有回归：**字段声明的 `@ArchT
 
 > **2026-11-17 评论（issue #29，comment `6936038788`，PR #33 合入后在 main CI 日志实证；来源 https://github.com/a-RunShine/sunshine-hub/issues/29#issuecomment-6936038788 ）**：#33 只加链接检查，**术语脚本一个字没碰**，上面列的缺陷与 advisory 定性仍然成立。该评论给 #29 的范围补了两条约束。
 
-**新增约束：豁免机制必须先于改 blocking。** wiki（PR #26 已合）与 ADR 墓碑**必然提到被删概念**，那是历史记录，不是漏改。main CI 日志实测命中：`docs/wiki/workflow.md:10`（沟通教训里复述当时的提问）、`docs/wiki/decisions-2026-11-16.md:30`（D1 决策标题本身）、`docs/wiki/issue-3-review.md:66`、`docs/wiki/open-loops.md:76`（讨论 ZSET 与限流的区分）。**所以「命中改 blocking」之前必须先有豁免机制**，否则护栏会拦住「记录删除本身」的那一层。候选两条：
+**新增约束：豁免机制必须先于改 blocking。** wiki（PR #26 已合）与 ADR 墓碑**必然提到被删概念**，那是历史记录，不是漏改。main CI 日志实测命中：`docs/wiki/workflow.md:10`（沟通教训里复述当时的提问）、`docs/wiki/decisions-2026-11-16.md:30`（D1 决策标题本身）、`docs/wiki/issue-3-review.md:66`、`docs/wiki/open-loops.md`（当时的 `:76`；讨论 ZSET 与限流的区分，现见该页「仍未决与待设计」一节）。**所以「命中改 blocking」之前必须先有豁免机制**，否则护栏会拦住「记录删除本身」的那一层。候选两条：
 
 - **按路径豁免**（`docs/wiki/`、`docs/adr/` 的 superseded 块）：简单，但整页放行，连真漏改也放掉。
 - **按显式标记豁免**（行内 `<!-- glossary-ok -->` 或墓碑块标记）：更准，代价是要维护标记。

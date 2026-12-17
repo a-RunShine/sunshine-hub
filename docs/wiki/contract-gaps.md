@@ -25,7 +25,7 @@
 
 ## ⚠️ 本页的 #2 行号已大面积过时：换算表（2026-11-16）
 
-**2026-11-16 复核发现**：决策 worker 已重写 issue #2（**436 行 → 465 行**，PR #30 那一轮）。**本页与 [decisions-2026-11-16](decisions-2026-11-16.md)、[open-loops](open-loops.md) 里所有 `#2:NNN` 与「issue #2 第 NNN 行」都写于重写之前**，直接跳过去会落到别的内容上。
+**2026-11-16 复核发现**：决策 worker 已重写 issue #2（**436 行 → 465 行**，PR #30 那一轮）。**本页与 [decisions-2026-11-16](decisions-2026-11-16.md)、[open-loops](open-loops.md) 旧版里所有 `#2:NNN` 与「issue #2 第 NNN 行」都写于重写之前**，直接跳过去会落到别的内容上。
 
 **旧断言不删（本层规矩），按下表换算读**：
 
@@ -273,7 +273,7 @@ spec 的缓存策略是逻辑过期 + 返回旧值：`campaign:detail:{campaignI
 
 **2026-11-16 复核**：`web/src/mocks/handlers.ts:109-119` 的 claim handler **无条件返回 201**。七个 handler 里没有任何一个返回 409 / 410 / 500。
 
-所以即使契约补齐了，**当前 mock 也演示不了三种失败因**。这与 [open-loops](open-loops.md) 里「MSW handler 只有骨架用的几条」是同一件事的两面。
+所以即使契约补齐了，**当前 mock 也演示不了三种失败因**。这与 [open-loops](open-loops.md) 旧版记的「MSW handler 只有骨架用的几条」（已随 `#32` / PR #44 关闭）是同一件事的两面。
 
 > **2026-11-22 行号与状态更新（Issue #84）**：上文引用的 `web/src/mocks/handlers.ts:109-119` 旧行号及「无条件返回 201、七个 handler 造不出失败态」断言均已 **superseded**。后续实现已引入场景注册表（`web/src/mocks/scenarios.ts`），经 Issue #84 清理源码注释后，`POST /api/campaigns/:campaignId/claim` handler 现位于 `web/src/mocks/handlers.ts:651-663`，按请求头 `X-Mock-Scenario` 返回对应失败态（含 `409` / `410` / `500` 等），缺省仍回 `201`。
 
