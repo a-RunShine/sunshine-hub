@@ -164,6 +164,37 @@ test('run-bombadil 正常结束：退出 0、留下 trace，Vite 不残留', asy
   }
 });
 
+test('run-bombadil --help：退出 0、列出参数与环境变量、不启动 Vite 或 Bombadil', async () => {
+  const repo = makeFakeRepo();
+  try {
+    for (const flag of ['--help', '-h']) {
+      const res = await runToEnd(process.execPath, [repo.bombadil, flag], { cwd: repo.root, env: baseEnv(repo) });
+      assert.equal(res.code, 0, res.stderr);
+      for (const expected of [
+        'Usage:',
+        '--time-limit',
+        '--exit-on-violation',
+        'BOMBADIL_TIME_LIMIT',
+        'BOMBADIL_CHROME',
+        'BOMBADIL_CHROME_VARIANT',
+        'BOMBADIL_INSTRUMENT_JAVASCRIPT',
+        '30s',
+        'inline',
+        '.verify/traces/bombadil.bin',
+        '.verify/bombadil-vite.log',
+        'Exit codes:',
+      ]) {
+        assert.ok(res.stdout.includes(expected), `help 缺少: ${expected}`);
+      }
+      assert.equal(existsSync(repo.pidFile), false, '--help 启动了 Vite');
+      assert.equal(existsSync(repo.bombadilPidFile), false, '--help 启动了 Bombadil');
+      assert.equal(existsSync(join(repo.root, '.verify', 'traces')), false, '--help 创建了 trace 目录');
+    }
+  } finally {
+    rmSync(repo.root, { recursive: true, force: true });
+  }
+});
+
 test('run-bombadil SIGINT：退出 130、子进程清理、保留 trace 与 Vite 日志', async () => {
   const repo = makeFakeRepo();
   try {

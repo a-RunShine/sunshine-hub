@@ -135,7 +135,7 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs cleanup
 
 ## 随机探索（Bombadil）
 
-需要随机探索页面、抓白屏、未捕获报错、坏路由或卡住的加载态时，改用 `.claude/skills/verify-sunshine-bombadil/SKILL.md`，一条命令是 `env -u NODE_ENV pnpm --dir web bombadil`。
+需要随机探索页面、抓白屏、未捕获报错、坏路由或卡住的加载态时，改用 `.claude/skills/verify-sunshine-bombadil/SKILL.md`；运行参数与默认值看 `node web/scripts/run-bombadil.mjs --help`。
 
 需要精确触发某个模拟失败场景（例如库存不足、地址上限）或复现固定操作路径时，仍用本技能的 `launch` / `drive` / `cleanup` 脚本。Bombadil 的细节以该技能为准。
 
