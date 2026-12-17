@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import net from 'node:net'
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { freePort, isAlive, startLocalWeb, stopProcessGroup, waitForHttp } from '../../../../web/scripts/lib/local-web-lifecycle.mjs'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDir, '../../../..')
@@ -48,75 +48,8 @@ function writeState(state) {
   writeFileSync(stateFile, JSON.stringify(state, null, 2))
 }
 
-function isAlive(pid) {
-  if (!pid) return false
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer()
-    server.unref()
-    server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-}
-
-async function waitForHttp(url, timeoutMs = 30000) {
-  const deadline = Date.now() + timeoutMs
-  let lastError = ''
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(url)
-      if (response.ok) return response
-      lastError = `HTTP ${response.status}`
-    } catch (error) {
-      lastError = error.message
-    }
-    await sleep(200)
-  }
-  throw new Error(`Timed out waiting for ${url}: ${lastError}`)
-}
-
-function killGroup(pid) {
-  if (!pid || !isAlive(pid)) return
-  try {
-    process.kill(-pid, 'SIGTERM')
-  } catch {
-    try {
-      process.kill(pid, 'SIGTERM')
-    } catch {
-      return
-    }
-  }
-}
-
-async function ensureDead(pid) {
-  if (!pid) return
-  for (let i = 0; i < 20; i += 1) {
-    if (!isAlive(pid)) return
-    await sleep(100)
-  }
-  try {
-    process.kill(-pid, 'SIGKILL')
-  } catch {
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch {}
-  }
-  await sleep(200)
 }
 
 function chromePath() {
@@ -150,57 +83,28 @@ async function launch() {
   mkdirSync(runDir, { recursive: true })
   mkdirSync(evidenceRoot, { recursive: true })
 
-  if (!existsSync(path.join(repoRoot, 'web/node_modules'))) {
-    const installLog = path.join(runDir, 'install.log')
-    const install = spawn('pnpm', ['--dir', 'web', 'install', '--frozen-lockfile'], {
-      cwd: repoRoot,
-      env: { ...process.env, NODE_ENV: undefined },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let installOutput = ''
-    install.stdout.on('data', (chunk) => {
-      installOutput += chunk
-    })
-    install.stderr.on('data', (chunk) => {
-      installOutput += chunk
-    })
-    const code = await new Promise((resolve) => install.on('close', resolve))
-    writeFileSync(installLog, installOutput)
-    if (code !== 0) fail(`pnpm install failed, see ${installLog}`)
-  }
-
-  const port = await freePort()
   const logPath = path.join(runDir, 'vite.log')
-  const logFd = await import('node:fs').then((fs) => fs.openSync(logPath, 'w'))
-  const env = { ...process.env }
-  delete env.NODE_ENV
-  const vite = spawn(
-    'pnpm',
-    ['--dir', 'web', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-    { cwd: repoRoot, env, detached: true, stdio: ['ignore', logFd, logFd] },
-  )
-  vite.unref()
-
-  const baseUrl = `http://127.0.0.1:${port}`
+  let server
   try {
-    await waitForHttp(`${baseUrl}/`, 45000)
-    await waitForHttp(`${baseUrl}/mockServiceWorker.js`, 15000)
+    server = await startLocalWeb({
+      webDir: path.join(repoRoot, 'web'),
+      logPath,
+      installLogPath: path.join(runDir, 'install.log'),
+      leaveRunning: true,
+    })
   } catch (error) {
-    killGroup(vite.pid)
-    await ensureDead(vite.pid)
-    const log = existsSync(logPath) ? readFileSync(logPath, 'utf8') : ''
-    fail(`${error.message}\n--- vite.log ---\n${log}`)
+    fail(error.message)
   }
 
   const state = {
-    vitePid: vite.pid,
-    port,
-    baseUrl,
+    vitePid: server.pid,
+    port: server.port,
+    baseUrl: server.baseUrl,
     viteLog: logPath,
     startedAt: new Date().toISOString(),
   }
   writeState(state)
-  console.log(`Launched Sunshine-FPS web (dev + MSW mocks) at ${baseUrl}`)
+  console.log(`Launched Sunshine-FPS web (dev + MSW mocks) at ${state.baseUrl}`)
   console.log(`State: ${stateFile}`)
   console.log(`Vite log: ${logPath}`)
 }
@@ -211,10 +115,7 @@ async function cleanup({ quiet = false } = {}) {
     return
   }
   const state = JSON.parse(readFileSync(stateFile, 'utf8'))
-  killGroup(state.chromePid)
-  killGroup(state.vitePid)
-  await ensureDead(state.chromePid)
-  await ensureDead(state.vitePid)
+  await Promise.all([stopProcessGroup(state.chromePid), stopProcessGroup(state.vitePid)])
   rmSync(runDir, { recursive: true, force: true })
   if (!quiet) {
     console.log('Stopped verification Chrome and Vite processes and removed .verify/run.')
@@ -367,7 +268,7 @@ async function ensureChrome(state) {
   const profileDir = path.join(runDir, 'chrome-profile')
   mkdirSync(profileDir, { recursive: true })
   const chromeLog = path.join(runDir, 'chrome.log')
-  const logFd = await import('node:fs').then((fs) => fs.openSync(chromeLog, 'w'))
+  const logFd = openSync(chromeLog, 'w')
   const chrome = spawn(
     chromePath(),
     [
@@ -391,8 +292,7 @@ async function ensureChrome(state) {
   try {
     await waitForHttp(`http://127.0.0.1:${cdpPort}/json/version`, 15000)
   } catch (error) {
-    killGroup(chrome.pid)
-    await ensureDead(chrome.pid)
+    await stopProcessGroup(chrome.pid)
     const log = existsSync(chromeLog) ? readFileSync(chromeLog, 'utf8') : ''
     fail(`${error.message}\n--- chrome.log ---\n${log}`)
   }

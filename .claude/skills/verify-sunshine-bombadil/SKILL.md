@@ -43,11 +43,11 @@ node web/scripts/run-bombadil.mjs --time-limit 60s
 
 runner `web/scripts/run-bombadil.mjs` 会：
 
-- 若 `web/node_modules` 没装，先执行 `env -u NODE_ENV pnpm --dir web install --frozen-lockfile`；
-- 挑一个空闲 `127.0.0.1` 端口，以去掉 `NODE_ENV` 的子进程直接启动 `web/node_modules/vite` dev server（cwd 为 `web/`，保留 SPA fallback 与 MSW）；
-- 等 `http://127.0.0.1:<port>/` 与 `/mockServiceWorker.js` 都返回 200；
+- 若 `web/node_modules/vite` 没装，先执行 `env -u NODE_ENV pnpm --dir web install --frozen-lockfile`；
+- 挑一个空闲 `127.0.0.1` 端口，以去掉 `NODE_ENV` 的子进程直接启动 `web/node_modules/vite` dev server（cwd 为 `web/`，保留 SPA fallback 与 MSW）；这段启动与等待逻辑在 `web/scripts/lib/local-web-lifecycle.mjs`，与 `sunshine-verify.mjs` 共用；
+- 等 `http://127.0.0.1:<port>/` 与 `/mockServiceWorker.js` 都返回 200；Vite 子在就绪前退出（启动失败或端口占用）时立即非 0 退出并打印 `.verify/bombadil-vite.log`，不再空等 45 秒超时；
 - 运行 `bombadil browser test --headless --no-sandbox --time-limit <time> --instrument-javascript=inline --output-path .verify/traces/bombadil.bin http://127.0.0.1:<port> web/bombadil/sunshine.ts`；
-- 结束后停掉 Vite 进程组，不占端口、不碰 `.verify/run`；
+- 结束后停掉 Vite 与 Bombadil 子进程组，不占端口、不碰 `.verify/run`；`SIGINT` 下同样清理并以 130 退出，已写出的 trace 与 Vite 日志保留；
 - 把 Vite 日志写到 `.verify/bombadil-vite.log`，把 trace 写到 `.verify/traces/bombadil.bin`。
 
 默认时间限制 `30s`；`--time-limit` 支持 `15s`、`1m` 等，也可以用环境变量 `BOMBADIL_TIME_LIMIT` 指定。`--exit-on-violation` 可在第一次违规时立即退出，适合调 spec 时快速看反馈。
