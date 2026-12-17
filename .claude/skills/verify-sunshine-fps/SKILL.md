@@ -19,10 +19,11 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs launch
 
 它会：
 
-- 若 `web/node_modules` 不存在，执行 `env -u NODE_ENV pnpm --dir web install --frozen-lockfile`；
-- 挑一个空闲本机端口，以去掉 `NODE_ENV` 的子进程运行 `pnpm --dir web dev --host 127.0.0.1 --port <port> --strictPort`（本机 shell 预设 `NODE_ENV=production` 会污染 Vite，所以必须由 helper 摘掉）；
-- 等到 `http://127.0.0.1:<port>/` 和 `/mockServiceWorker.js` 都返回 200；
-- 把进程号、端口和日志位置写到 `.verify/run/state.json`，日志在 `.verify/run/vite.log`。
+- 若 `web/node_modules/vite` 不存在，执行 `env -u NODE_ENV pnpm --dir web install --frozen-lockfile`，输出写到 `.verify/run/install.log`；
+- 挑一个空闲本机端口，以去掉 `NODE_ENV` 的子进程直接启动 `web/node_modules/vite/bin/vite.js --host 127.0.0.1 --port <port> --strictPort`（本机 shell 预设 `NODE_ENV=production` 会污染 Vite，所以必须由 helper 摘掉）；这段启动与等待逻辑在 `web/scripts/lib/local-web-lifecycle.mjs`，与 Bombadil runner 共用；
+- 等到 `http://127.0.0.1:<port>/` 和 `/mockServiceWorker.js` 都返回 200；Vite 子在就绪前退出（启动失败或端口占用）时立即非 0 退出并打印 `vite.log`，不再空等 45 秒超时；
+- 把进程号、端口和日志位置写到 `.verify/run/state.json`，日志在 `.verify/run/vite.log`；
+- `SIGINT` 会停掉 Vite 进程组并以 130 退出，日志与 `.verify/evidence` 保留。
 
 就绪标准：`launch` 输出 `Launched Sunshine-FPS web (dev + MSW mocks) at http://127.0.0.1:<port>`，随后 `doctor` 输出 `READY ...`。
 
@@ -109,7 +110,7 @@ node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs screenshot -
 node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs cleanup
 ```
 
-它只终止 `.verify/run/state.json` 里记录的验证 Chrome 和 Vite 进程组，删除 `.verify/run`，不会按进程名误杀，也不会删 `.verify/evidence`。
+它只终止 `.verify/run/state.json` 里记录的验证 Chrome 和 Vite 进程组，删除 `.verify/run`，不会按进程名误杀，也不会删 `.verify/evidence`。进程组终止和进程存活判断同样在 `web/scripts/lib/local-web-lifecycle.mjs`，与 Bombadil runner 共用。
 
 ## Evidence
 
