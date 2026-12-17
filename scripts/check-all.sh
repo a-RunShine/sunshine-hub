@@ -152,6 +152,7 @@ fi
 run_step "前端全量校验" env -u NODE_ENV pnpm --dir web check
 run_step "OpenAPI 契约校验" npx --yes @redocly/cli@latest lint api/openapi.yaml
 run_step "文档链接与 wiki 孤儿页" node scripts/check-doc-links.mjs
+run_step "验证技能文档与源码一致" node scripts/check-verify-docs.mjs
 run_step "术语检查脚本回归" ./scripts/test-check-glossary.sh
 run_step "仓库脚本回归测试" node --test scripts/*.test.mjs
 run_step "术语排除词候选" ./scripts/check-glossary.sh
