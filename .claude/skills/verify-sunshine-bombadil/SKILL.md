@@ -9,104 +9,44 @@ Bombadil 用属性测试随机点击、输入、滚动和前进后退，在真�
 
 只覆盖浏览器黑盒行为：白屏、未捕获异常、未处理的 Promise 拒绝、`console.error`、页面导航 4xx/5xx、卡住的加载态。后端 Java 服务、真实数据库并发、接口契约测试都不在范围内，仍需单独验证。
 
-## Prerequisites
+## When to use
 
-`@antithesishq/bombadil` 已作为 `web/` 的 devDependency 安装（`web/package.json`），也在 `web/tsconfig.json` 的检查范围内。
+需要随机探索页面、抓白屏、未捕获报错、坏路由或卡住的加载态时用本技能。需要精确触发某个模拟失败场景（例如库存不足、地址上限）或复现固定操作路径时，用 `verify-sunshine-fps` 的固定步骤脚本；它的 `launch` / `drive` / `cleanup` 也能给 Bombadil 复现提供运行中的 mock 前端。
 
-需要一个 Chrome 或 chrome-headless-shell 可执行文件：
+## Run
 
-- 默认找系统安装的 Chrome。macOS 一般是 `/Applications/Google Chrome.app`。
-- 不在默认位置时用 `BOMBADIL_CHROME` 指向实际可执行文件，runner 会把它转成 Bombadil 的 `CHROME`。
-- 想用更快的 `chrome-headless-shell`：
+用法、参数、环境变量、默认值、输出路径、退出码和浏览器前提以脚本自己的 `--help` 为准：
 
 ```bash
-npx @puppeteer/browsers install chrome-headless-shell@stable
-BOMBADIL_CHROME=/绝对路径/chrome-headless-shell BOMBADIL_CHROME_VARIANT=headless-shell \
-  node web/scripts/run-bombadil.mjs --time-limit 30s
+node web/scripts/run-bombadil.mjs --help
 ```
 
-本机验证期不需要浏览器时先看 `sunshine-verify.mjs` 的 `VERIFY_CHROME` 约定；Bombadil 用自己的 `BOMBADIL_CHROME`，互不影响。
-
-## One-command run
-
-仓库根目录：
-
-```bash
-env -u NODE_ENV pnpm --dir web bombadil
-```
-
-或直接：
-
-```bash
-node web/scripts/run-bombadil.mjs --time-limit 60s
-```
-
-runner `web/scripts/run-bombadil.mjs` 会：
-
-- 若 `web/node_modules/vite` 没装，先执行 `env -u NODE_ENV pnpm --dir web install --frozen-lockfile`；
-- 挑一个空闲 `127.0.0.1` 端口，以去掉 `NODE_ENV` 的子进程直接启动 `web/node_modules/vite` dev server（cwd 为 `web/`，保留 SPA fallback 与 MSW）；这段启动与等待逻辑在 `web/scripts/lib/local-web-lifecycle.mjs`，与 `sunshine-verify.mjs` 共用；
-- 等 `http://127.0.0.1:<port>/` 与 `/mockServiceWorker.js` 都返回 200；Vite 子在就绪前退出（启动失败或端口占用）时立即非 0 退出并打印 `.verify/bombadil-vite.log`，不再空等 45 秒超时；
-- 运行 `bombadil browser test --headless --no-sandbox --time-limit <time> --instrument-javascript=inline --output-path .verify/traces/bombadil.bin http://127.0.0.1:<port> web/bombadil/sunshine.ts`；
-- 结束后停掉 Vite 与 Bombadil 子进程组，不占端口、不碰 `.verify/run`；`SIGINT` 下同样清理并以 130 退出，已写出的 trace 与 Vite 日志保留；
-- 把 Vite 日志写到 `.verify/bombadil-vite.log`，把 trace 写到 `.verify/traces/bombadil.bin`。
-
-默认时间限制 `30s`；`--time-limit` 支持 `15s`、`1m` 等，也可以用环境变量 `BOMBADIL_TIME_LIMIT` 指定。`--exit-on-violation` 可在第一次违规时立即退出，适合调 spec 时快速看反馈。
-
-退出码沿用 Bombadil：`0` 到时正常结束（无违规）、`2` 有属性违规、`1` 运行出错（如没有可用动作、浏览器没起来）。runner 对 Vite 启动失败也会以非 0 退出。
-
-`--instrument-javascript=inline` 是本仓库默认值：Vite dev 的模块脚本偶然会让 Bombadil 的文件级插桩报 `failed getting response body`，随后 `no actions available` 中断。只用 inline 插桩后本地连续多轮未再出现该中断。需要文件级覆盖信息时可覆盖环境变量 `BOMBADIL_INSTRUMENT_JAVASCRIPT=files,inline`，但要知道这个抖动。
+仓库根目录下 `env -u NODE_ENV pnpm --dir web bombadil` 与 `node web/scripts/run-bombadil.mjs` 等价。浏览器路径用 `BOMBADIL_CHROME` / `BOMBADIL_CHROME_VARIANT`，与 `sunshine-verify.mjs` 的 `VERIFY_CHROME` 互不影响。
 
 ## Spec
 
-`web/bombadil/sunshine.ts`：
+`web/bombadil/sunshine.ts` 重新导出 Bombadil 默认浏览器属性（`noUncaughtExceptions`、`noUnhandledPromiseRejections`、`noConsoleErrors`、`noHttpErrorCodes`）和默认动作生成器 `defaultActions`，另加两条自有属性：
 
-- 重新导出 Bombadil 默认浏览器属性：`noUncaughtExceptions`、`noUnhandledPromiseRejections`、`noConsoleErrors`、`noHttpErrorCodes`；
-- 导出默认动作生成器 `defaultActions`（点击、输入、滚动、导航、等待），它由 `@antithesishq/bombadil/browser/defaults` 提供；
 - `neverBlankScreen`：`#root` 无子节点或页面无文字时，必须在 10 秒内进入非空白状态；
 - `loadingStateResolves`：出现「正在加载…」「正在加载场次…」「正在恢复登录状态…」之一时，必须在 10 秒内消失。
 
-没有额外黑名单或白名单。MSW 场景失败（例如 `order-stock-insufficient` 的 409、登录失败的 401）是 XHR 响应，默认 `noHttpErrorCodes` 只检查页面导航的 `responseStatus`，不会把它们误判成页面错误。如果出现 `noConsoleErrors` 或异常违规，先按下面三条分诊：真实前端 bug、MSW 预期失败分支被界面临时漏接、spec 断言不对。不要把默认属性整体删掉来消音。
+## Violation triage
+
+MSW 场景失败（例如 `order-stock-insufficient` 的 409、登录失败的 401）是 XHR 响应，默认 `noHttpErrorCodes` 只检查页面导航的 `responseStatus`，不会把它们误判成页面错误。出现违规时先分三类，不要先改断言：
+
+1. 真实前端 bug——修代码；
+2. MSW 预期失败分支被界面临时漏接——修界面或 Mock 场景；
+3. spec 断言写错——改 `web/bombadil/sunshine.ts` 里对应的属性。
+
+**不要删掉默认属性来消音。** 默认属性覆盖的正是本技能要抓的几类黑盒故障；断言不对就修断言，不是删检查。
+
+## Inline instrumentation
+
+默认 `inline` 插桩不是随便选的：Vite dev 的模块脚本偶然会让 Bombadil 的文件级插桩报 `failed getting response body`，随后 `no actions available` 中断。只用 inline 后本地连续多轮未再出现该中断。需要文件级覆盖信息时可以用环境变量覆盖为 `BOMBADIL_INSTRUMENT_JAVASCRIPT=files,inline`，但要预期这个已知抖动。
 
 ## Inspect / reproduce / shrink
 
-查看 trace：
-
-```bash
-./web/node_modules/.bin/bombadil browser inspect .verify/traces/bombadil.bin
-./web/node_modules/.bin/bombadil trace .verify/traces/bombadil.bin --state 20..40
-```
-
-`inspect` 会起本地网页，不会修改 trace；`trace` 在终端列出每个状态、动作和 URL，加 `--screenshots <dir>` 可把各状态截图落盘。
-
-复现之前先让 mock 前端保持运行：
-
-```bash
-node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs launch
-cat .verify/run/state.json   # 取 port
-./web/node_modules/.bin/bombadil browser test --headless --no-sandbox \
-  --instrument-javascript=inline \
-  --reproduce .verify/traces/bombadil.bin \
-  http://127.0.0.1:<port> web/bombadil/sunshine.ts
-```
-
-Bombadil 每次跑完也会打印完整的 `inspect` / `--reproduce` 命令，直接复制即可，注意保持相同的 `--headless`、`--no-sandbox` 与插桩选项。
-
-缩小违规 trace（实验功能）：
-
-```bash
-./web/node_modules/.bin/bombadil browser shrink --headless --no-sandbox \
-  --instrument-javascript=inline \
-  --trace .verify/traces/bombadil.bin \
-  --output-path .verify/traces/bombadil-min.bin --output-path-overwrite \
-  --time-limit 60s \
-  http://127.0.0.1:<port> web/bombadil/sunshine.ts
-```
-
-复现和缩小尽量用与原来相同的 Vite 端口/选项；如果 divergence 失败，按 Bombadil 提示回到原 trace 检查状态。用完记得：
-
-```bash
-node .claude/skills/verify-sunshine-fps/scripts/sunshine-verify.mjs cleanup
-```
+Bombadil 跑完会打印完整的 `bombadil browser inspect` 与 `--reproduce` 命令，直接照抄，保持相同的 `--headless`、`--no-sandbox` 与插桩选项。`inspect` 会起本地网页查看 trace 且不改 trace；`bombadil trace <trace-file>` 在终端列状态，加 `--screenshots <dir>` 落盘截图。复现和缩小（`bombadil browser shrink`）都需要运行中的 mock 前端，用 `verify-sunshine-fps` 的 `launch` 起、`cleanup` 收；复现和缩小尽量用与原来相同的端口和选项，divergence 失败时回到原 trace 检查状态。
 
 ## Boundaries
 
