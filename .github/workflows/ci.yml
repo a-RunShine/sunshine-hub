@@ -6,6 +6,25 @@ on:
     branches: [main]
 
 jobs:
+  pr-body:
+    name: PR 正文
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # 正文可能含反引号、引号或换行，先落到临时文件再交给脚本，不经 shell 插值。
+      - name: 校验 PR 正文模板
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(mktemp)
+          gh pr view "$PR_NUMBER" --json body --jq .body > "$body"
+          node scripts/check-pr-body.mjs "$body"
+
   backend:
     name: 后端
     runs-on: ubuntu-latest

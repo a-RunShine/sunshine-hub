@@ -2,6 +2,8 @@
 
 PR 描述按固定模板写，三段：Summary、Evidence、Merge Danger。模板来自 `pr` skill，下面的例子换成了本项目的东西。
 
+模板由 `scripts/check-pr-body.mjs` 自动检查（CI 的 `PR 正文` job）：三个 `##` 标题必须齐全、按顺序出现且每段非空，不合规即失败；本地可用 `node scripts/check-pr-body.mjs <正文文件>` 预检。
+
 ## 流程
 
 main 受分支保护，所有改动走 PR。直接 push main 会被规则拦下。
